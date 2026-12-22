@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#080d10" />
+    <meta
+      name="description"
+      content="李泽昊的个人主场。用七个足球镜头，认识一位从创作工具到企业智能体的 AI 产品经理。"
+    />
+    <meta property="og:title" content="李泽昊 · MY CAREER. MY MATCH." />
+    <meta property="og:description" content="AI 产品经理李泽昊的职业生涯、项目与决策。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://lzehao63-svg.github.io/assets/cover.webp" />
+    <title>李泽昊 · AI 产品经理 | MY CAREER. MY MATCH.</title>
+    <link rel="icon" href="./assets/icon.svg" />
+    <link rel="preload" href="./assets/anton.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./assets/cover.webp" as="image" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
+  </head>
+  <body>
+    <main id="home" class="home">
+      <div class="poster" aria-hidden="true"></div>
+      <div class="wash" aria-hidden="true"></div>
+      <canvas id="drizzle" aria-hidden="true"></canvas>
+      <header class="bar">
+        <a class="brand" href="./" aria-label="李泽昊 · 主场"
+          ><img src="./assets/mark.svg" width="71" height="34" alt="LZ7" /><span>李泽昊</span></a
+        >
+        <div class="tools">
+          <button class="sound tool" aria-pressed="false"></button>
+          <button id="language" class="tool" type="button" aria-label="Switch to English">
+            <span>中</span><i>/</i><span>EN</span>
+          </button>
+          <a class="github" href="https://github.com/lzehao63-svg" target="_blank" rel="noopener noreferrer"
+            >GitHub<span data-icon="ArrowUpRight"></span
+          ></a>
+        </div>
+      </header>
+      <section class="headline" aria-labelledby="headline">
+        <div class="byline">
+          <i></i><span>LI ZEHAO</span><b></b
+          ><span data-zh="AI 产品经理" data-en="AI PRODUCT MANAGER">AI 产品经理</span>
+        </div>
+        <h1 id="headline"><span>MY CAREER.</span><span>MY MATCH.</span></h1>
+        <div class="actions">
+          <button id="watch" class="kick">
+            <span data-icon="Play"></span><span data-zh="播放开场" data-en="Play film">播放开场</span
+            ><small>00:21</small>
+          </button>
+          <button id="view" class="quiet">
+            <span data-zh="查看项目" data-en="View projects">查看项目</span
+            ><span data-icon="ArrowRight"></span>
+          </button>
+        </div>
+      </section>
+      <nav id="chapters" aria-label="个人站章节"></nav>
+      <noscript
+        >李泽昊 · AI 产品经理。在纳米 AI、笔墨写作和企业智能体领域负责产品设计与交付。开启 JavaScript
+        即可浏览项目和球场。</noscript
+      >
+    </main>
+    <div id="stage" aria-hidden="true">
+      <div class="standin"></div>
+      <div id="render"></div>
+      <div class="stage-wash"></div>
+    </div>
+    <div id="film" role="dialog" aria-label="七镜头开场" aria-modal="true" hidden>
+      <div class="filmhead">
+        <button class="exit glass" data-back>
+          <span data-icon="ArrowLeft"></span><span data-zh="返回主场" data-en="Home">返回主场</span>
+        </button>
+        <div class="filmtools">
+          <button class="sound tool" aria-pressed="false"></button
+          ><button class="expand tool" aria-label="全屏" data-icon="Maximize"></button>
+        </div>
+      </div>
+      <div id="loading">
+        <b>07</b><span data-zh="正在进入球场" data-en="Entering the stadium">正在进入球场</span>
+      </div>
+      <div class="filmend" hidden>
+        <div class="outro">FULL TIME.</div>
+        <button id="restart" class="glass">
+          <span data-icon="RotateCcw"></span><span data-zh="再看一次" data-en="Replay">再看一次</span></button
+        ><button id="tofolio" class="glass">
+          <span data-zh="查看项目" data-en="View projects">查看项目</span><span data-icon="ArrowRight"></span>
+        </button>
+      </div>
+      <div class="controlbar">
+        <div class="shot-meta">
+          <span class="counter">01 / 07</span><span id="shot"></span><span id="stamp">00:00 / 00:21</span>
+        </div>
+        <input type="range" id="seek" min="0" max="21" value="0" step=".01" aria-label="播放进度" />
+        <div class="controls">
+          <button class="toggle" data-icon="Pause" aria-label="暂停"></button>
+          <div id="cuts"></div>
+        </div>
+      </div>
+    </div>
+    <div id="folio" role="dialog" aria-modal="true" aria-labelledby="section-title" hidden>
+      <button data-back class="backdrop" aria-label="返回主场" tabindex="-1"></button>
+      <div class="fieldmark" aria-hidden="true"></div>
+      <section class="sheet">
+        <div class="sheadd">
+          <span id="chapter-no"></span>
+          <div>
+            <button id="change-lang" class="tool">EN</button
+            ><button class="tool close" data-back data-icon="X" aria-label="关闭"></button>
+          </div>
+        </div>
+        <div class="sheet-scroll" tabindex="0"><div id="content"></div></div>
+        <div class="switcher">
+          <button class="prev"><span data-icon="ArrowLeft"></span><span></span></button>
+          <div class="dots"></div>
+          <button class="next"><span></span><span data-icon="ArrowRight"></span></button>
+        </div>
+      </section>
+    </div>
+    <div id="status" role="status"></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
