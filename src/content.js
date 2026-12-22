@@ -169,9 +169,11 @@ export function chapter(idx, lang, selected = 0) {
   if (idx === 0)
     return (
       title +
-      '<div class="player-card"><div class="player-no">07</div><div class="player-meta"><span>AI PRODUCT MANAGER</span><h3>' +
+      '<button class="player-card" data-flip aria-label="' +
+      t(['切换球员正背面', 'Turn the player around']) +
+      '"><div class="player-no">10</div><div class="player-meta"><span>AI PRODUCT MANAGER</span><h3>' +
       t(['李泽昊', 'Li Zehao']) +
-      '</h3></div></div><p class="lead">' +
+      '</h3></div></button><p class="lead">' +
       t([
         '我喜欢看球员接球前抬头的那一眼。做产品时，我也习惯先看用户的下一步。',
         'My favorite moment in football is the glance up before a pass arrives. In product, I look for what people will do next.',
@@ -195,12 +197,16 @@ export function chapter(idx, lang, selected = 0) {
       '<div class="timeline">' +
       jobs
         .map(
-          (j) =>
-            '<article><time>' +
+          (j, i) =>
+            '<article><button class="job-lens" data-angle="' +
+            [1, 2, 0][i] +
+            '"><time>' +
             t(j[0]) +
             '</time><h3>' +
             t(j[1]) +
-            '</h3><strong>' +
+            '</h3>' +
+            icon('Aperture') +
+            '</button><strong>' +
             t(j[2]) +
             '</strong><p>' +
             t(j[3]) +

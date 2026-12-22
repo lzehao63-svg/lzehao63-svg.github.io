@@ -72,52 +72,80 @@ function pitch(root, rng, mobile) {
       fragmentShader: `
       uniform sampler2D turf;
       varying vec3 local;
-      float box(vec2 p,vec2 halfsize){
+
+      float box(vec2 p, vec2 halfsize) {
         vec2 d=abs(p)-halfsize;
         return length(max(d,0.))+min(max(d.x,d.y),0.);
       }
+
+      // Integrate coverage along the normal to each painted line. Using
+      // the whole footprint here makes the far touchline vanish at ground level.
+      float stroke(float d) {
+        float aa=max(.003,.54*fwidth(d));
+        return (1.-smoothstep(.059-aa,.059+aa,abs(d)))*min(1.,.119/aa);
+      }
+
       void main(){
         vec2 P=local.xz;
         vec2 q=abs(P-vec2(0.,34.5));
         vec2 end=vec2(q.x,52.5-q.y);
         float dist=length(cameraPosition-local);
         vec3 grain=texture2D(turf,P*vec2(.65,.27)).rgb-.5;
-        float tufts=texture2D(turf,P*.063).g-.5;
-        float roughnessPatch=texture2D(turf,P*.0025).b-.5;
-        float broad=texture2D(turf,P*.00041).r-.5;
-        float wear=grain.r*.58+grain.g*.3+tufts*.21+roughnessPatch*.106+broad*.17;
-        float stripe=smoothstep(-.03,.03,cos((end.y-16.5)*.5984+roughnessPatch*.045));
-        float stripes=cos(q.x*.55)*.034+stripe*.145;
-        vec3 grass=mix(vec3(.066,.177,.127),vec3(.231,.346,.193),.54+.5*roughnessPatch+.35*grain.b);
-        grass*=.84+stripes+wear;
-        grass*=.83+.17*exp(-q.x*q.x*.002);
-        float shade=smoothstep(0.,6.,box(q,vec2(34.,52.5)));
-        grass*=1.-.63*shade;
-        // Broad pools of reflected stadium light, aligned with the end banks.
-        vec2 eye=normalize(P-cameraPosition.xz+vec2(.0001));
-        vec2 lamp=normalize(vec2(23.,-43.)-vec2(abs(cameraPosition.x),cameraPosition.z));
-        float glint=pow(max(0.,dot(vec2(abs(eye.x),eye.y),lamp)),13.);
-        grass+=vec3(.25,.34,.39)*(.10+glint*.52)*(.6+grain.g)*smoothstep(.2,8.,dist)+.033*exp(-pow(abs(length(P)-4.)/8.,2.))*vec3(.88,1.,.6);
-        grass+=vec3(.39,.46,.24)*smoothstep(.45,.5,grain.r)*smoothstep(.065,.38,grain.g);
+        vec3 tufts=texture2D(turf,P*.057).rgb-.5;
+        vec3 blades=texture2D(turf,P*.013).rgb-.5;
+        vec3 variation=texture2D(turf,P*.0028).rgb-.5;
+        float broad=texture2D(turf,P*.00039).r-.5;
         float pen=length(end-vec2(0.,11.));
         float center=length(q);
-        float mark=min(abs(box(q,vec2(34.,52.5))),q.y);
-        mark=min(mark,abs(box(end-vec2(0.,8.25),vec2(20.16,8.25))));
-        mark=min(mark,abs(box(end-vec2(0.,2.75),vec2(9.16,2.75))));
-        mark=min(mark,max(abs(pen-9.15),16.5-end.y));
-        mark=min(mark,min(abs(center-9.15),min(center,pen)-.062));
-        mark=min(mark,max(abs(length(q-vec2(34.,52.5))-1.),max(q.x-34.,q.y-52.5)));
-        float aa=max(.004,.65*length(fwidth(P)));
-        float line=1.-smoothstep(.057-aa,.057+aa,mark+.007*grain.g);
-        line*=min(1.,.12/aa);
-        grass=mix(grass,vec3(.81,.90,.85)*(.89+wear*.55),line);
-        vec2 f=vec2(q.x-3.66, end.y);
+        float bounds=box(q,vec2(34.,52.5));
+        float pitchEdge=smoothstep(.4,4.,bounds);
+
+        // Six 5.5-m passes cover the two penalty areas. Twelve 6-m passes
+        // meet at halfway. Keep the stripe direction continuous at midfield.
+        float pass=min(end.y,16.5)/5.5+max(end.y-16.5,0.)/6.;
+        pass=mix(pass,18.-pass,step(34.5,P.y));
+        float band=sin(pass*3.141593+.017*variation.r+.006*blades.g);
+        float stripe=smoothstep(-.043,.043,band)-.5;
+        float wear=grain.r*.41+grain.g*.29+tufts.r*.19+blades.r*.108+variation.r*.052+broad*.05;
+        float trim=.009*cos(2.0944*P.y)+.011*sin(P.x*.39+blades.g*.2);
+        float lampFalloff=.989-.104*pow(q.x/39.,2.)-.024*cos((P.y+12.)*.12);
+        vec3 grass=vec3(.238,.461,.234)+vec3(.077,.086,.026)*stripe;
+        grass+=vec3(.054,.031,-.058)*(variation.b*.54+tufts.b*.53+blades.b*.83);
+        grass*=lampFalloff+wear+trim;
+
+        // Goalkeepers' turning area and fixed penalty spots wear faster.
+        float goalWear=1.-smoothstep(.26,1.,length((end-vec2(0.,1.16))*vec2(.24,.41)));
+        float worn=max(goalWear*.85,1.-smoothstep(.09,.73,min(center,pen)));
+        float chips=smoothstep(.13,.40,blades.g*.61+tufts.b*.51+variation.r*.26+.095*worn);
+        grass=mix(grass,vec3(.49,.42,.26)+wear*.36,worn*(.17+.72*chips));
+        grass+=vec3(.026,.044,.033)*smoothstep(.32,.48,blades.r+tufts.g*.39+grain.g*.25);
+        vec3 eye=normalize(local-cameraPosition);
+        float glint=pow(.1+.9*abs(eye.z),6.)*max(0.,1.-abs(eye.y)*1.7);
+        grass+=vec3(.123,.132,.168)*(.11+.48*glint)*(.67+grain.g)*smoothstep(.3,7.,dist);
+        grass+=vec3(.37,.4,.24)*smoothstep(.45,.5,grain.r)*smoothstep(.065,.38,grain.g);
+        grass*=1.-.52*pitchEdge;
+
+        // 105 x 68 m. Each area starts on the goal line, with widths
+        // measured from the inside of each post. Only the outer arc is painted.
+        float mark=max(stroke(bounds),stroke(P.y-34.5)*step(q.x,34.));
+        mark=max(mark,stroke(box(end-vec2(0.,8.25),vec2(20.16,8.25))));
+        mark=max(mark,stroke(box(end-vec2(0.,2.75),vec2(9.16,2.75))));
+        mark=max(mark,stroke(pen-9.15)*step(16.5,end.y));
+        mark=max(mark,stroke(center-9.15));
+        float spot=min(center,pen);
+        float aa=max(.004,fwidth(spot)*.55);
+        mark=max(mark,1.-smoothstep(.112-aa,.112+aa,spot));
+        mark=max(mark,stroke(length(q-vec2(34.,52.5))-1.)*step(bounds,0.));
+        grass=mix(grass,vec3(.965,.975,.938)*(.94+wear*.35),mark);
+        vec2 f=vec2(q.x-3.72,end.y);
         grass*=1.-.61*exp(-dot(f,f)*6.);
         grass*=1.-.32*exp(-abs(f.x)*18.)*(1.-smoothstep(0.,.25,end.y))*smoothstep(-2.2,-1.95,end.y);
         grass*=1.-.45*exp(-abs(end.y+2.)*17.)*(1.-smoothstep(3.55,3.8,q.x));
-        grass*=1.-.12*exp(-pow((abs(end.y-1.45))/.21,2.))*(1.-smoothstep(3.4,4.,q.x));
+        grass*=1.-.22*(1.-smoothstep(-1.75,.12,end.y))*(1.-smoothstep(3.5,4.4,q.x));
+        grass*=1.-.14*exp(-pow(abs(end.y-1.62)/.15,2.))*(1.-smoothstep(3.4,4.,q.x));
+        grass*=1.-.23*exp(-pow(abs(f.x+.46*end.y)/.10,2.))*step(0.,end.y)*(1.-smoothstep(1.32,1.76,end.y));
+        vec3 rgb=mix(grass,vec3(.275,.375,.439),smoothstep(18.,125.,dist)*.22);
         float alpha=1.;
-        vec3 rgb=mix(grass,vec3(.046,.075,.088),smoothstep(4.,94.,dist)*.77);
         ${out}
       }`,
     }),
@@ -137,15 +165,22 @@ function pitch(root, rng, mobile) {
     const h = 0.007 + rng() * 0.023,
       w = 0.001 + rng() * 0.003;
     blades.push(x - w, 0, z, x + w, 0, z, x + (rng() - 0.5) * h, h, z + h * 0.4);
-    const c = new THREE.Color().setRGB(0.018, 0.057, 0.024).multiplyScalar(0.55 + rng() * 0.92);
+    const c = new THREE.Color().setRGB(0.05, 0.17, 0.026).multiplyScalar(0.73 + rng() * 0.72);
     c.toArray(shades, shades.length);
     c.toArray(shades, shades.length);
     c.multiplyScalar(rng() < 0.12 ? 2.5 : 1.38).toArray(shades, shades.length);
   }
-  add(root, geo(blades, null, null, shades), unlit({ vertexColors: true }), 'Grass blades');
+  const detail = add(root, geo(blades, null, null, shades), unlit({ vertexColors: true }), 'Grass blades');
+  const count = blades.length / 9;
+  // A blade projects to a fraction of a pixel from the grandstand.
+  detail.onBeforeRender = (renderer, scene, camera) => {
+    const distance = camera.position.length() / camera.projectionMatrix.elements[5];
+    const fraction = 1 - THREE.MathUtils.smoothstep(distance, 0.8, 4.2);
+    detail.geometry.setDrawRange(0, 3 * Math.round(count * fraction));
+  };
 }
 
-function goal(root, pulse) {
+function goal(root, pulse, impact) {
   // Tubular frame and rear braces are batched as instances.
   const rods = [];
   const rod = (a, b, radius) => {
@@ -168,8 +203,8 @@ function goal(root, pulse) {
   const posts = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(1, 1, 1, 16),
     new THREE.MeshStandardMaterial({
-      color: 0xd9f1fc,
-      emissive: 0x334652,
+      color: 0xeff7ff,
+      emissive: 0x737f8a,
       roughness: 0.44,
       metalness: 0.12,
     }),
@@ -205,7 +240,7 @@ function goal(root, pulse) {
   ]);
   for (const sign of [-1, 1]) sheet(14, 20, (u, v) => [3.72 * sign, 2.5 * v, -18 - u * (2.04 - 0.56 * v)]);
   const net = new THREE.ShaderMaterial({
-    uniforms: { pulse },
+    uniforms: { pulse, impact },
     side: THREE.DoubleSide,
     depthWrite: false,
     transparent: true,
@@ -214,10 +249,11 @@ function goal(root, pulse) {
       varying vec2 wire;
       varying float distanceToCam;
       uniform float pulse;
+      uniform vec2 impact;
       void main(){
         vec3 p=position;
         float edge=smoothstep(.0,.44,min(3.72-abs(p.x),min(p.y,2.5-p.y)));
-        float spread=length(p.xy-vec2(2.65,1.78));
+        float spread=length(p.xy-impact);
         float hit=exp(-spread*spread*3.2);
         float ripple=sin(spread*10.-pulse*3.)*exp(-spread*2.);
         p.z-=pulse*edge*(.80*hit+.17*ripple);
@@ -240,7 +276,8 @@ function goal(root, pulse) {
       }`,
   });
   const cord = add(root, geo(pos, idx, uv), net, 'Elastic net');
-  cord.frustumCulled = false;
+  cord.geometry.computeBoundingSphere();
+  cord.geometry.boundingSphere.radius += 1;
   // The opener looks down the full length of the pitch. Share both
   // geometries with the opposite goal, but only deform the near net.
   const reverse = new THREE.Group();
@@ -251,6 +288,112 @@ function goal(root, pulse) {
   stillNet.frustumCulled = true;
   reverse.add(posts.clone(), stillNet);
   root.add(reverse);
+}
+
+// Small fixtures sell the distance from the goal line to the boards in
+// the high camera. Bake all opaque parts, normals and shading to one mesh.
+function pitchside(root) {
+  const positions = [],
+    indices = [],
+    colors = [];
+  const cube = new THREE.BoxGeometry(1, 1, 1);
+  const cylinder = new THREE.CylinderGeometry(1, 1, 1, 8, 1);
+  const yAxis = V(0, 1, 0);
+  const light = V(0.36, 0.89, 0.26).normalize();
+  const normal = new THREE.Vector3(),
+    p = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  const part = (shape, at, size, color, rotation) => {
+    const start = positions.length / 3;
+    const c = new THREE.Color(color);
+    for (let i = 0; i < shape.attributes.position.count; i++) {
+      p.fromBufferAttribute(shape.attributes.position, i).multiply(size);
+      normal.fromBufferAttribute(shape.attributes.normal, i);
+      if (rotation) {
+        p.applyQuaternion(rotation);
+        normal.applyQuaternion(rotation);
+      }
+      p.add(at);
+      positions.push(p.x, p.y, p.z);
+      const f = 0.49 + 0.51 * Math.max(0, light.dot(normal));
+      colors.push(c.r * f, c.g * f, c.b * f);
+    }
+    for (const i of shape.index.array) indices.push(i + start);
+  };
+  const box = (x, y, z, w, h, d, c) => part(cube, V(x, y, z), V(w, h, d), c);
+  const rod = (a, b, r, c) => {
+    const d = b.clone().sub(a);
+    const h = d.length();
+    part(cylinder, a.clone().lerp(b, 0.5), V(r, h, r), c, q.setFromUnitVectors(yAxis, d.normalize()));
+  };
+  for (const sign of [-1, 1]) {
+    const x = sign * 4.24;
+    rod(V(x, 0, -21.48), V(x, 2.74, -21.48), 0.028, 0x364756);
+    rod(V(x, 2.72, -21.48), V(sign * 3.72, 2.5, -19.48), 0.0065, 0x9cabb3);
+    box(x, 0.05, -21.48, 0.32, 0.1, 0.28, 0x27343d);
+    for (const z of [-18, 87]) {
+      const pole = 34 * sign;
+      rod(V(pole, 0, z), V(pole, 1.59, z), 0.024, 0xf9f5d4);
+      for (let i = 0; i < 8; i++) {
+        const start = positions.length / 3;
+        for (const j of [i, i + 1])
+          for (const k of [0, 1, 2]) {
+            const t = j / 8;
+            positions.push(
+              pole + sign * t * 0.47,
+              1.57 - k * 0.143 - 0.048 * t,
+              z + 0.072 * Math.sin(6 * t + 0.18 * k),
+            );
+            const color = new THREE.Color(i < 4 ? 0xff572b : 0xffca38);
+            color.multiplyScalar(0.85 + 0.15 * Math.sin(6 * t)).toArray(colors, colors.length);
+          }
+        indices.push(
+          start,
+          start + 1,
+          start + 3,
+          start + 1,
+          start + 4,
+          start + 3,
+          start + 1,
+          start + 2,
+          start + 4,
+          start + 4,
+          start + 2,
+          start + 5,
+        );
+      }
+    }
+    // Remote broadcast heads, lens hoods, and two sideline microphones.
+    for (const offset of [5.86, 10.1, 14.8, 21.25]) {
+      const a = offset * sign,
+        z = offset === 5.86 ? -21.71 : -21.98;
+      const top = offset === 5.86 ? 0.42 : 0.24;
+      const pivot = V(a, top, z);
+      for (let j = 0; j < 3; j++) {
+        const b = (TAU * j) / 3;
+        rod(V(a + 0.215 * Math.sin(b), 0.016, z + 0.215 * Math.cos(b)), pivot, 0.016, 0x27323d);
+      }
+      const aim = V(-sign * 0.47, 0.105, 1).normalize();
+      const tip = (v) => pivot.clone().addScaledVector(aim, v);
+      if (top > 0.4) {
+        box(a, top + 0.037, z - 0.111, 0.305, 0.224, 0.41, 0x27303a);
+        box(a, top + 0.148, z - 0.08, 0.26, 0.025, 0.42, 0x687888);
+        rod(tip(0.04), tip(0.39), 0.101, 0xd5dde4);
+        rod(tip(0.147), tip(0.207), 0.109, 0x18212a);
+        rod(tip(0.34), tip(0.49), 0.123, 0x131920);
+        rod(tip(0.49), tip(0.494), 0.086, 0x2f445d);
+        box(a + sign * 0.45, 0.075, z - 0.03, 0.31, 0.15, 0.38, 0x1e2936);
+        box(a + sign * 0.45, 0.163, z - 0.03, 0.32, 0.026, 0.39, 0x515c69);
+      } else {
+        rod(tip(-0.13), tip(0.02), 0.03, 0x263440);
+        rod(tip(0.01), tip(0.35), 0.083, 0x818995);
+        rod(tip(0.35), tip(0.38), 0.069, 0x727f8d);
+      }
+    }
+  }
+  add(root, geo(positions, indices, null, colors), unlit({ vertexColors: true }), 'Pitchside equipment');
+  cube.dispose();
+  cylinder.dispose();
 }
 
 function backdrop(root) {
@@ -280,15 +423,20 @@ function backdrop(root) {
   ).frustumCulled = false;
 }
 
-// A rounded rectangle keeps sightlines deep in the corners while bringing
-// the crowd close behind both goals. Clockwise angular coordinates.
+// The advertising rail, rows and upper roof follow concentric corner arcs.
+// This leaves a continuous run-off on both sides of each corner flag.
 function rim(t, r, h) {
-  const x = Math.sin(t),
-    z = -Math.cos(t);
-  const k = 1 / Math.pow((x / (43 + r)) ** 4 + (z / (62 + r)) ** 4, 0.25);
-  return V(x * k, h, z * k + 34.5);
+  const a = ((t % TAU) + TAU) % TAU;
+  const xSign = a < Math.PI ? 1 : -1;
+  const zSign = Math.cos(a) > 0 ? -1 : 1;
+  const theta = Math.acos(Math.abs(Math.cos(a)));
+  const radius = 12 + r;
+  const along = theta * ((81 * 2) / Math.PI + radius);
+  const arc = THREE.MathUtils.clamp((along - 31) / radius, 0, Math.PI / 2);
+  const x = Math.min(31, along) + Math.sin(arc) * radius;
+  const z = 50 + Math.cos(arc) * radius - Math.max(0, along - 31 - (radius * Math.PI) / 2);
+  return V(xSign * x, h, zSign * z + 34.5);
 }
-
 function stands(root, rng, mobile, time, pulse) {
   const n = mobile ? 144 : 240;
   function strip(name, sections, wrap, map, options = {}) {
@@ -317,106 +465,174 @@ function stands(root, rng, mobile, time, pulse) {
     );
   }
 
-  // Alternate blocks of seats and aisles. The stochastic silhouette layer
-  // and the independent flash points prevent repetition while panning.
-  const crowdMap = canvasMap(2048, 512, (c, w, h) => {
-    c.fillStyle = '#081527';
-    c.fillRect(0, 0, w, h);
+  // A small locally drawn sprite sheet serves both the baked distant stands
+  // and the front rows with real parallax. No per-frame canvas redraws.
+  const atlas = canvasMap(1024, 1024, (c) => {
+    const sample = (a) => a[Math.floor(rng() * a.length)];
+    const face = ['#bd8e72', '#e1b099', '#8a5943', '#d39b7b', '#9c6348', '#ecc3a9'];
     const kit = [
-      '#161d26',
-      '#23343c',
-      '#194059',
-      '#2b3940',
-      '#0c121a',
-      '#232942',
-      '#0e121a',
-      '#0e1e24',
-      '#48525b',
+      '#7c94ad',
+      '#d7d8d6',
+      '#213353',
+      '#102236',
+      '#193767',
+      '#1f2839',
+      '#133d76',
+      '#32609a',
+      '#2f4457',
+      '#375788',
+      '#273447',
+      '#3c4855',
+      '#a55135',
+      '#d19b47',
+      '#343126',
+      '#e5c17a',
     ];
-    for (let j = 0; j < 30; j++) {
-      const y = j * 17.5;
-      c.fillStyle = 'rgba(92,133,157,.23)';
-      c.fillRect(0, y, w, 1);
-      for (let i = 0; i < 188; i++) {
-        let x = i * (w / 188) + rng() * 8 - 4;
-        let z = y + 3 + rng() * 11;
-        const special = rng(),
-          jersey =
-            special < 0.055 ? '#bd905d' : special < 0.19 ? '#8195a1' : kit[Math.floor(rng() * kit.length)];
-        c.fillStyle = '#050811';
-        c.fillRect(x - 1, z, 13, 17);
-        const a = 4 + rng() * 2;
-        c.fillStyle = jersey;
-        c.beginPath();
-        c.ellipse(x + 5, z + 9, a, 8, 0, 0, TAU);
-        c.fill();
-        c.fillStyle = rng() < 0.44 ? '#9f7b69' : '#564949';
-        c.beginPath();
-        c.ellipse(x + 5, z - 1, 3, 4, 0, 0, TAU);
-        c.fill();
-        c.fillStyle = rng() < 0.84 ? '#0f1926' : '#454552';
-        c.beginPath();
-        c.ellipse(x + 5, z - 3, 3.8, 3, 0, 0, TAU);
-        c.fill();
-        c.fillStyle = 'rgba(238,207,163,.48)';
-        c.fillRect(x + 1, z + 2, 2, 1.3);
-        if (rng() > 0.63) {
-          c.strokeStyle = jersey;
-          c.lineWidth = 2.5;
-          const endL = z - rng() * 10,
-            endR = z - rng() * 10;
-          c.beginPath();
-          c.moveTo(x - 2, endL);
-          c.lineTo(x + 2, z + 5);
-          c.lineTo(x + 9, z + 5);
-          c.lineTo(x + 13, endR);
-          c.stroke();
-          c.fillStyle = '#8b7870';
-          c.fillRect(x - 3, endL, 2, 2);
-          c.fillRect(x + 12, endR, 2, 2);
-          if (rng() > 0.57) {
-            c.strokeStyle = rng() < 0.45 ? '#edba67' : '#8493a0';
-            c.lineWidth = 1.6;
-            c.beginPath();
-            c.moveTo(x - 2, endL);
-            c.lineTo(x + 13, endR);
-            c.stroke();
-          }
+    const line = (x, y, x1, y1, width, color) => {
+      c.lineWidth = width;
+      c.strokeStyle = color;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x1, y1);
+      c.stroke();
+    };
+    const oval = (x, y, w, h, color) => {
+      c.fillStyle = color;
+      c.beginPath();
+      c.ellipse(x, y, w, h, 0, 0, TAU);
+      c.fill();
+    };
+    for (let i = 0; i < 128; i++) {
+      c.save();
+      c.translate((i % 16) * 64 + 32, Math.floor(i / 16) * 128);
+      c.beginPath();
+      c.rect(-32, 0, 64, 127);
+      c.clip();
+      const skin = sample(face),
+        shirt = sample(kit);
+      const head = rng() * 5 - 2.5,
+        shoulder = 54 + rng() * 9;
+      const cheering = rng() < 0.26,
+        scarf = cheering && rng() < 0.25;
+      c.lineCap = 'round';
+      // Neck and collar behind the head.
+      line(head, shoulder - 9, 0, shoulder + 6, 11, skin);
+      const fold = c.createLinearGradient(-20, 0, 21, 14);
+      fold.addColorStop(0, '#141c27');
+      fold.addColorStop(0.22, shirt);
+      fold.addColorStop(0.56, shirt);
+      fold.addColorStop(1, '#0e1723');
+      c.fillStyle = fold;
+      c.beginPath();
+      c.moveTo(-14, shoulder);
+      c.lineTo(0, shoulder + 3);
+      c.lineTo(14, shoulder);
+      c.lineTo(18, 118);
+      c.lineTo(-18, 118);
+      c.fill();
+      line(-8, shoulder, 0, shoulder + 6, 2, '#c7c9c9');
+      line(0, shoulder + 6, 8, shoulder, 2, '#a3afbf');
+      if (rng() < 0.44) {
+        line(-6, shoulder + 5, -5, 117, 4, '#17243177');
+        line(6, shoulder + 5, 4, 117, 4, '#eeeeee33');
+      }
+      oval(8, shoulder + 11, 2, 2.4, '#d8d4a5');
+      oval(head, shoulder - 11, 9.1, 10.9, skin);
+      oval(
+        head - 1,
+        shoulder - 16,
+        9.6,
+        8.1,
+        sample(['#1f1d1a', '#46312a', '#171516', '#342821', '#7c5936']),
+      );
+      line(head - 5, shoulder - 9.6, head + 5, shoulder - 9.2, 2, '#402f2a55');
+      oval(head, shoulder - 4, 2.1, cheering ? 2.3 : 0.75, '#4f332b');
+      if (rng() < 0.28) {
+        oval(head, shoulder - 20, 9.4, 6.5, shirt);
+        line(head - 9, shoulder - 16, head + 9, shoulder - 16, 2.3, '#d4d8cb');
+      }
+      for (const side of [-1, 1]) {
+        const raised = cheering && (scarf || rng() > 0.24);
+        const x = side * (scarf ? 25 : 13 + 12 * rng());
+        const y = raised ? (scarf ? 14 : 8 + rng() * 20) : 92 + 11 * rng();
+        const elbowY = raised ? shoulder - 16 : shoulder + 17;
+        line(side * 15, shoulder + 5, side * 25, elbowY, 12, shirt);
+        line(side * 23, elbowY, x, y, 8, rng() < 0.57 ? shirt : skin);
+        oval(x, y, 4.1, 5.6, skin);
+      }
+      if (scarf) {
+        const accent = rng() < 0.65 ? '#f5d78d' : '#ecf4f7';
+        c.fillStyle = '#255089';
+        c.fillRect(-30, 8, 60, 11);
+        for (let j = -29; j < 29; j += 12) {
+          c.fillStyle = accent;
+          c.fillRect(j, 8, 5, 11);
         }
       }
+      const dark = c.createLinearGradient(0, shoulder, 0, 114);
+      dark.addColorStop(0, '#06152900');
+      dark.addColorStop(1, '#070e1afb');
+      c.fillStyle = dark;
+      c.fillRect(-29, shoulder, 58, 64);
+      c.restore();
     }
-    for (let x = 190; x < w; x += 512) {
-      c.fillStyle = '#101f30';
-      c.fillRect(x, 0, 31, h);
-      for (let j = 0; j < h; j += 9) {
-        c.fillStyle = '#314256';
-        c.fillRect(x, j, 31, 2);
-        c.fillStyle = '#ac8d58';
-        c.fillRect(x + 2, j, 4, 1);
+  });
+  const crowdMap = canvasMap(2048, 768, (c, w, h) => {
+    c.fillStyle = '#0c1823';
+    c.fillRect(0, 0, w, h);
+    for (let row = 0; row < 24; row++) {
+      const y = row * 32;
+      for (let i = 0; i < 112; i++) {
+        const v = Math.floor(rng() * 128);
+        const x = ((i + rng() * 0.31) * w) / 112;
+        c.globalAlpha = 0.57 + rng() * 0.43;
+        c.drawImage(
+          atlas.image,
+          (v % 16) * 64,
+          Math.floor(v / 16) * 128,
+          64,
+          128,
+          x - 3,
+          y - 17 + rng() * 9,
+          23,
+          62,
+        );
       }
-      c.fillStyle = '#020916';
-      c.fillRect(x - 21, 152, 73, 68);
-      c.fillStyle = '#324057';
-      c.fillRect(x - 21, 145, 73, 6);
-      c.fillStyle = '#e3ad66';
-      c.fillRect(x + 7, 146, 16, 4);
     }
-    c.save();
-    c.filter = 'blur(1.5px)';
+    c.globalAlpha = 1;
+    for (let x = 236; x < w; x += 512) {
+      c.fillStyle = '#23303f';
+      c.fillRect(x, 0, 48, h);
+      for (let j = 0; j < h; j += 16) {
+        c.fillStyle = '#47586b';
+        c.fillRect(x, j, 48, 5);
+        c.fillStyle = '#e6ad56';
+        c.fillRect(x + 2, j, 5, 3);
+      }
+      c.fillStyle = '#050811';
+      c.fillRect(x - 28, 170, 104, 90);
+      c.fillStyle = '#445468';
+      c.fillRect(x - 28, 162, 104, 9);
+      c.fillStyle = '#96ede4';
+      c.fillRect(x + 13, 168, 22, 6);
+      c.fillStyle = '#758798';
+      c.fillRect(x + 23, 260, 1, h - 260);
+    }
+    c.filter = 'blur(1.95px)';
     c.drawImage(c.canvas, 0, 0);
-    c.restore();
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, 'rgba(1,5,19,.8)');
-    g.addColorStop(0.34, 'rgba(11,18,26,.31)');
-    g.addColorStop(1, 'rgba(10,21,32,.32)');
-    c.fillStyle = g;
+    c.filter = 'none';
+    const shade = c.createLinearGradient(0, 0, 0, h);
+    shade.addColorStop(0, 'rgba(1,6,17,.69)');
+    shade.addColorStop(0.43, 'rgba(5,15,30,.29)');
+    shade.addColorStop(1, 'rgba(7,18,31,.06)');
+    c.fillStyle = shade;
     c.fillRect(0, 0, w, h);
   });
   strip(
     'Lower tier',
     [
-      [0, 0.24, 0x798797, 0],
-      [14, 10.2, 0x98a3b8, 1],
+      [0, 0.24, 0x9bacc1, 0],
+      [14, 10.2, 0x99a7ba, 1],
     ],
     6,
     crowdMap,
@@ -424,11 +640,87 @@ function stands(root, rng, mobile, time, pulse) {
   strip(
     'Upper tier',
     [
-      [13.7, 12.2, 0xabb0b5, 0],
-      [33, 25.8, 0x8b9ca9, 1, 4],
+      [13.7, 12.2, 0x8194ac, 0],
+      [33, 25.8, 0x8394a8, 1, 4],
     ],
     8,
     crowdMap,
+  );
+
+  // One instanced draw for near spectators. Leave gaps matching the aisles.
+  const people = [],
+    variants = [];
+  const rows = mobile ? 4 : 9;
+  for (let j = 0; j < rows; j++) {
+    const r = -0.57 + j * 0.68;
+    const count = Math.floor((324 + TAU * (12 + r)) / 0.58);
+    for (let i = 0; i < count; i++) {
+      const u = (i + rng() * 0.28) / count;
+      if (Math.abs(((u * 24) % 1) - 0.5) < 0.05) continue;
+      const v = rim(u * TAU, r + rng() * 0.12, 0.44 + 0.48 * j + rng() * 0.12);
+      people.push(v.x, v.y, v.z);
+      variants.push(Math.floor(rng() * 128), rng() * TAU, 0.89 + rng() * 0.19);
+    }
+  }
+  const plane = new THREE.PlaneGeometry(1, 1);
+  const fans = new THREE.InstancedBufferGeometry();
+  fans.index = plane.index;
+  fans.setAttribute('position', plane.attributes.position);
+  fans.setAttribute('uv', plane.attributes.uv);
+  fans.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(people), 3));
+  fans.setAttribute('variant', new THREE.InstancedBufferAttribute(new Float32Array(variants), 3));
+  fans.instanceCount = people.length / 3;
+  add(
+    root,
+    fans,
+    new THREE.ShaderMaterial({
+      uniforms: { atlas: { value: atlas }, time, hit: pulse },
+      toneMapped: false,
+      vertexShader: `
+      attribute vec3 seat,variant;
+      uniform float time, hit;
+      varying vec2 tex;
+      varying float shade;
+      void main() {
+        vec4 p=modelViewMatrix*vec4(seat,1.);
+        float wave=sin(variant.y*1.31 + time * (1.9 + variant.z));
+        float lift=hit*(.12+.12*variant.z)+.024*wave;
+        p.x += position.x * .73 + wave*.033*uv.y;
+        p.y += (uv.y*1.42-.06)*variant.z+lift*uv.y;
+        shade=(.434 + .045*wave + .105*hit) * (1.-smoothstep(30.,95.,-p.z)*.24);
+        tex=(vec2(mod(variant.x,16.),7.-floor(variant.x/16.))+.025+.95*uv)/vec2(16.,8.);
+        gl_Position=projectionMatrix*p;
+      }`,
+      fragmentShader: `
+      varying vec2 tex;
+      varying float shade;
+      uniform sampler2D atlas;
+      void main() {
+        vec4 s=texture2D(atlas,tex,1.92);
+        if(s.a<.4)discard;
+        gl_FragColor=vec4(s.rgb*shade*shade+vec3(.002,.003,.005),1.);
+        #include <colorspace_fragment>
+      }`,
+    }),
+    'Front rows',
+  ).frustumCulled = false;
+  strip(
+    'Run-off',
+    [
+      [-3.5, 0.012, 0x222e38, 0],
+      [-0.7, 0.016, 0x131920, 1],
+    ],
+    1,
+  );
+  strip(
+    'Front barrier',
+    [
+      [-0.9, 0.01, 0x121c28, 0],
+      [-0.9, 0.91, 0x273a54, 1],
+      [-0.9, 0.98, 0x63748a, 1],
+      [-0.7, 0.99, 0x425063, 1],
+    ],
+    1,
   );
   const windows = canvasMap(1024, 64, (c, w, h) => {
     c.fillStyle = '#09172a';
@@ -498,40 +790,40 @@ function stands(root, rng, mobile, time, pulse) {
     ),
   );
 
-  const ledMap = canvasMap(1536, 80, (c, w, h) => {
-    const b = c.createLinearGradient(0, 0, 0, h);
-    b.addColorStop(0, '#18324c');
-    b.addColorStop(0.5, '#091729');
-    b.addColorStop(1, '#0a1724');
-    c.fillStyle = b;
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = '#efbd61';
-    c.fillRect(0, 2, w, 2);
-    c.fillRect(0, h - 3, w, 2);
+  const ledMap = canvasMap(1536, 96, (c, w, h) => {
     c.textBaseline = 'middle';
     c.textAlign = 'center';
-    c.font = 'italic 900 48px Arial, sans-serif';
-    for (let i = 0; i < 4; i++) {
-      const base = i * 384;
-      c.fillStyle = i % 2 ? '#efc675' : '#e4efff';
-      c.fillText(i % 2 ? 'L Z     /     0 7' : 'Z E H A O', base + 192, 43);
-      c.fillStyle = '#c98d43';
+    c.font = 'italic 900 66px Arial, sans-serif';
+    for (let i = 0; i < 3; i++) {
+      const x = i * 512;
+      const b = c.createLinearGradient(0, 0, 0, h);
+      b.addColorStop(0, i === 1 ? '#1369bf' : '#09335e');
+      b.addColorStop(1, i === 1 ? '#09499c' : '#061734');
+      c.fillStyle = b;
+      c.fillRect(x, 0, 512, h);
+      c.fillStyle = i === 1 ? '#acdaf9' : '#ffc95c';
       c.save();
-      c.transform(1, 0, -0.45, 1, 24, 0);
-      for (let j = 0; j < 4; j++) c.fillRect(base + j * 8, 23, 4, 34);
+      c.transform(1, 0, -0.44, 1, x + 84, 0);
+      for (let j = 0; j < 3; j++) c.fillRect(j * 16, 24, 8 + j * 1.8, 48);
       c.restore();
+      c.fillStyle = '#f7fafc';
+      c.fillText('LEEZY 10', x + 273, 53);
     }
-    c.fillStyle = 'rgba(0,0,0,.18)';
+    c.fillStyle = 'rgba(0,0,0,.14)';
     for (let j = 0; j < w; j += 3) c.fillRect(j, 0, 1, h);
+    for (let j = 0; j < h; j += 3) c.fillRect(0, j, w, 1);
+    c.fillStyle = '#090f19';
+    c.fillRect(0, 0, w, 5);
+    c.fillRect(0, h - 4, w, 4);
   });
   strip(
     'Pitch boards',
     [
-      [-3.8, 0, 0x627181, 0],
-      [-3.7, 0.94, 0x92a1a6, 1],
-      [-3.5, 0.94, 0x29384e, 1],
+      [-3.8, 0, 0xceddec, 0],
+      [-3.7, 0.99, 0xf1fcff, 1],
+      [-3.5, 0.99, 0x434e68, 1],
     ],
-    14,
+    18,
     ledMap,
   );
   const fascia = canvasMap(1024, 80, (c, w, h) => {
@@ -601,11 +893,11 @@ function stands(root, rng, mobile, time, pulse) {
     const intensity = rng();
     pos.push(v.x, v.y, v.z);
     colors.push(...(rng() < 0.53 ? [0.99, 0.7, 0.4] : [0.65, 0.8, 0.95]));
-    attr.push(rng() * TAU, 1.85 + Math.pow(intensity, 3) * 7.3, 0.3 + 0.7 * rng());
+    attr.push(rng() * TAU, 1.32 + Math.pow(intensity, 3) * 4.1, 0.3 + 0.7 * rng());
   }
   const g = geo(pos, null, null, colors);
   g.setAttribute('params', new THREE.Float32BufferAttribute(attr, 3));
-  const fans = new THREE.Points(
+  const cameras = new THREE.Points(
     g,
     new THREE.ShaderMaterial({
       uniforms: { t: time, hit: pulse },
@@ -636,8 +928,8 @@ function stands(root, rng, mobile, time, pulse) {
       }`,
     }),
   );
-  fans.name = 'Crowd flashes';
-  root.add(fans);
+  cameras.name = 'Crowd flashes';
+  root.add(cameras);
 }
 
 // Fog-lit arrays. Beam glow is a separate additive pass so it never
@@ -731,12 +1023,15 @@ export function createStadium(scene, { mobile = false } = {}) {
     hit = clock();
   backdrop(root);
   pitch(root, random, mobile);
-  goal(root, hit);
+  const impact = { value: new THREE.Vector2(2.65, 1.78) };
+  goal(root, hit, impact);
+  pitchside(root);
   stands(root, random, mobile, t, hit);
   floods(root, random);
   scene.add(root);
   return {
-    update(timeSeconds, goalPulse = 0) {
+    update(timeSeconds, goalPulse = 0, x = 2.65, y = 1.78) {
+      impact.value.set(x, y);
       t.value = timeSeconds;
       hit.value = Math.min(1, Math.max(0, goalPulse));
     },

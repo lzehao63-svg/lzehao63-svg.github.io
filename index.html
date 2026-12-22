@@ -6,17 +6,17 @@
     <meta name="theme-color" content="#080d10" />
     <meta
       name="description"
-      content="李泽昊的个人主场。用七个足球镜头，认识一位从创作工具到企业智能体的 AI 产品经理。"
+      content="李泽昊的个人主场。用一脚任意球，认识一位从创作工具到企业智能体的 AI 产品经理。"
     />
     <meta property="og:title" content="李泽昊 · MY CAREER. MY MATCH." />
     <meta property="og:description" content="AI 产品经理李泽昊的职业生涯、项目与决策。" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://lzehao63-svg.github.io/assets/cover.webp" />
+    <meta property="og:image" content="https://lzehao63-svg.github.io/assets/cover.webp?v=10" />
     <title>李泽昊 · AI 产品经理 | MY CAREER. MY MATCH.</title>
-    <link rel="icon" href="./assets/icon.svg" />
+    <link rel="icon" href="./assets/icon.svg?v=10" />
     <link rel="preload" href="./assets/anton.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="./assets/cover.webp" as="image" />
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="preload" href="./assets/cover.webp?v=10" as="image" />
+    <link rel="stylesheet" href="./style.css?v=10" />
     <script type="importmap">
       { "imports": { "three": "./vendor/three.module.min.js" } }
     </script>
@@ -28,7 +28,7 @@
       <canvas id="drizzle" aria-hidden="true"></canvas>
       <header class="bar">
         <a class="brand" href="./" aria-label="李泽昊 · 主场"
-          ><img src="./assets/mark.svg" width="71" height="34" alt="LZ7" /><span>李泽昊</span></a
+          ><img src="./assets/mark.svg?v=10" width="71" height="34" alt="LZ10" /><span>李泽昊</span></a
         >
         <div class="tools">
           <button class="sound tool" aria-pressed="false"></button>
@@ -48,8 +48,8 @@
         <h1 id="headline"><span>MY CAREER.</span><span>MY MATCH.</span></h1>
         <div class="actions">
           <button id="watch" class="kick">
-            <span data-icon="Play"></span><span data-zh="播放开场" data-en="Play film">播放开场</span
-            ><small>00:21</small>
+            <span data-icon="Target"></span><span data-zh="上场踢球" data-en="Take the kick">上场踢球</span
+            ><small>10</small>
           </button>
           <button id="view" class="quiet">
             <span data-zh="查看项目" data-en="View projects">查看项目</span
@@ -68,40 +68,42 @@
       <div id="render"></div>
       <div class="stage-wash"></div>
     </div>
-    <div id="film" role="dialog" aria-label="七镜头开场" aria-modal="true" hidden>
+    <div id="film" role="dialog" aria-label="互动任意球" aria-modal="true" hidden>
       <div class="filmhead">
-        <button class="exit glass" data-back>
-          <span data-icon="ArrowLeft"></span><span data-zh="返回主场" data-en="Home">返回主场</span>
-        </button>
+        <div class="scoreboard">
+          <span class="home-team">LEE</span><strong id="score">0 – 0</strong><span class="away-team">VIS</span
+          ><time id="clock">89:47</time>
+        </div>
         <div class="filmtools">
           <button class="sound tool" aria-pressed="false"></button
-          ><button class="expand tool" aria-label="全屏" data-icon="Maximize"></button>
+          ><button class="expand tool" aria-label="全屏" data-icon="Maximize"></button
+          ><button class="exit glass" data-back>
+            <span data-icon="X"></span><span data-zh="退出" data-en="Exit">退出</span>
+          </button>
         </div>
       </div>
       <div id="loading">
-        <b>07</b><span data-zh="正在进入球场" data-en="Entering the stadium">正在进入球场</span>
+        <b>10</b><span data-zh="正在进入球场" data-en="Entering the stadium">正在进入球场</span>
       </div>
-      <div class="filmend" hidden>
-        <div class="outro">FULL TIME.</div>
-        <button id="restart" class="glass">
-          <span data-icon="RotateCcw"></span><span data-zh="再看一次" data-en="Replay">再看一次</span></button
-        ><button id="tofolio" class="glass">
-          <span data-zh="查看项目" data-en="View projects">查看项目</span><span data-icon="ArrowRight"></span>
-        </button>
-      </div>
-      <div class="controlbar">
-        <div class="shot-meta">
-          <span class="counter">01 / 07</span><span id="shot"></span><span id="stamp">00:00 / 00:21</span>
-        </div>
-        <input type="range" id="seek" min="0" max="21" value="0" step=".01" aria-label="播放进度" />
-        <div class="controls">
-          <button class="toggle" data-icon="Pause" aria-label="暂停"></button>
-          <div id="cuts"></div>
+      <div id="director">
+        <div class="ticker"><i></i><span id="onair">LEEZY TV</span></div>
+        <div class="spots" hidden></div>
+        <div class="hud">
+          <div class="lower">
+            <span id="eyebrow"></span><strong id="callout" aria-live="polite"></strong>
+            <div id="options"></div>
+          </div>
+          <div class="verbs">
+            <button class="glass" id="alt"></button><button class="kick" id="advance"></button>
+          </div>
         </div>
       </div>
     </div>
     <div id="folio" role="dialog" aria-modal="true" aria-labelledby="section-title" hidden>
-      <button data-back class="backdrop" aria-label="返回主场" tabindex="-1"></button>
+      <button class="backdrop" aria-label="切换机位" tabindex="-1"></button>
+      <button class="lens glass">
+        <i data-icon="Aperture"></i><span></span><i data-icon="RotateCcw"></i>
+      </button>
       <div class="fieldmark" aria-hidden="true"></div>
       <section class="sheet">
         <div class="sheadd">
@@ -119,7 +121,10 @@
         </div>
       </section>
     </div>
+    <div id="wipe" aria-hidden="true">
+      <strong>LEEZY <i>10</i></strong>
+    </div>
     <div id="status" role="status"></div>
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="./src/main.js?v=10"></script>
   </body>
 </html>

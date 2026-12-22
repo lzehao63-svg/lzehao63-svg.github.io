@@ -1,34 +1,36 @@
-# 李泽昊 · My Career. My Match.
+# LEEZY 10 · 李泽昊
 
-[进入个人主场](https://lzehao63-svg.github.io/) · [播放七个镜头](https://lzehao63-svg.github.io/#film) · [直接查看项目](https://lzehao63-svg.github.io/#projects)
+[个人主场](https://lzehao63-svg.github.io/) · [主罚任意球](https://lzehao63-svg.github.io/#film) · [项目高光](https://lzehao63-svg.github.io/#projects)
 
-![个人站封面](assets/cover.webp)
+![LEEZY 10 主场](assets/cover.webp)
 
-一脚任意球，一段 21 秒的开场。七号球员、足球、看台、雨和球网由浏览器实时绘制。四个章节可以单独打开。
+在终场前主罚一次任意球。观察人墙，切换到主罚视角，在球门上点选目标再射门。可以定格、换机位，或从转播席、跟拍、门内和球路四个角度回看同一次射门。
 
-- [球员档案](https://lzehao63-svg.github.io/#profile) · 我是谁，我怎样做产品
-- [职业生涯](https://lzehao63-svg.github.io/#career) · 从写作和创作工具到企业 AI
-- [项目高光](https://lzehao63-svg.github.io/#projects) · 团队在真实产品里做过的取舍
-- [能力雷达](https://lzehao63-svg.github.io/#skills) · 从一个能力维度跳转到具体案例
-
-方向键切换章节或机位，空格键控制播放，Esc 返回主场。音效默认关闭。页面支持中英文切换和减少动态效果偏好。不支持 WebGL 2 时，播放器使用同一场景的静帧。
+个人站的[档案](https://lzehao63-svg.github.io/#profile)、[生涯](https://lzehao63-svg.github.io/#career)、[项目](https://lzehao63-svg.github.io/#projects)和[能力](https://lzehao63-svg.github.io/#skills)均可直接进入。点击卡片、公司名、项目或雷达维度会同步切换球场视角。点击球场可以切换本节机位。使用左右键切换章节或调整瞄准位置，Esc 返回首页。
 
 ## 本地预览
 
-在仓库根目录运行 `python3 -m http.server 8080`，访问 [localhost:8080](http://localhost:8080/)。网站使用原生 ES 模块，无需安装依赖。GitHub Pages 直接发布 main 分支的根目录。
+运行 `python3 -m http.server 8080` 后访问 [localhost:8080](http://localhost:8080/)。GitHub Pages 直接发布 main 分支根目录。所有运行依赖自托管，不需要安装 npm 包或配置密钥。
 
-| 文件 | 内容 |
+| 模块 | 作用 |
 | --- | --- |
-| `src/content.js` | 中英文档案、项目、时间线和能力雷达 |
-| `src/main.js` | 页面导航、交互、键盘操作和渲染调度 |
-| `src/match.js` 和 `src/timeline.js` | 运镜、球路和镜头时间点 |
-| `src/athlete.js`、`src/ball.js` 和 `src/stadium.js` | 球员动作、足球几何和球场 |
-| `src/audio.js` | 使用 Web Audio 合成的环境、触球和入网声 |
+| `src/main.js` | 交互状态、转播图形、射门、回放和页面导航 |
+| `src/match.js` | 多机位、落点、门将、人墙和球路模拟 |
+| `src/player.js`、`src/head.js`、`src/motion.js` | 球衣、骨骼、头部细节和动捕重定向 |
+| `src/ball.js`、`src/stadium.js` | 比赛用球、草皮、看台和球网形变 |
+| `src/content.js` | 中英文档案、项目和技能 |
+| `src/audio.js` | Web Audio 球场合成音效，默认静音 |
 
-## 开源组件与素材
+主罚动作与机位分开控制。射门、门将和人墙的反应经过编排，选择不同区域会得到不同结果。场上计时和比分均为模拟。支持减少动态效果偏好。设备无法启用 WebGL 2 时，使用同一三维场景的分镜静帧保留交互。
 
-- [Three.js r180](https://github.com/mrdoob/three.js/tree/r180) · [MIT](licenses/three.txt)
-- [Lucide](https://github.com/lucide-icons/lucide) · [图标许可](licenses/lucide.txt)
-- [Anton](https://fontsource.org/fonts/anton) 和 [IBM Plex Mono](https://fontsource.org/fonts/ibm-plex-mono) · [Anton OFL](licenses/anton.txt) · [IBM Plex Mono OFL](licenses/ibm-plex-mono.txt)
+## 模型与动捕
 
-所有渲染依赖、图标和字体均由本站提供。封面与章节配图为 AI 生成的虚构球员和场景。第三方许可适用于对应组件，个人信息与作品内容的权利归各自权利人所有。
+- [Mint · Footballer Character](https://mint.gg/free-3d-models/footballer-character) 以 CC0 1.0 发布。改造了姿态、骨骼权重、队服、号码和头部。
+- [CMU Graphics Lab Motion Capture Database](https://github.com/una-dinosauria/cmu-mocap/tree/master/data/010) 的 10_06 和 10_03 组合为主罚动作。Bruce Hahne 转为 BVH，[使用说明](https://github.com/una-dinosauria/cmu-mocap/blob/master/READMEFIRST.txt#L170-L184)。本站使用经过重定向和触地修正的关节数据。
+- The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+- 头部沿用 [MediaPipe 标准网格拓扑](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj)，按个人参考图重新拟合了三维坐标和 UV，增加后脑、耳朵与头发。[Apache 2.0 许可](licenses/mediapipe.txt)。
+- 封面和面部贴图采用 AI 辅助创作。角色为个人形象的艺术化近似。原始照片未包含在仓库中。
+
+## 开源组件
+
+[Three.js r180](https://github.com/mrdoob/three.js/tree/r180) 及 GLTFLoader、BufferGeometryUtils 遵循 [MIT](licenses/three.txt)。[Lucide](https://github.com/lucide-icons/lucide) 的图标许可见 [Lucide License](licenses/lucide.txt)。Anton 和 IBM Plex Mono 分别遵循 [Anton OFL](licenses/anton.txt) 和 [IBM Plex Mono OFL](licenses/ibm-plex-mono.txt)。第三方许可适用于对应组件，个人信息与作品内容的权利归各自权利人所有。

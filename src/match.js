@@ -1,27 +1,16 @@
 import * as T from 'three';
-import { createStadium } from './stadium.js';
-import { createAthlete } from './athlete.js';
-import { createBall } from './ball.js';
-import { marks, where } from './timeline.js';
+import { createStadium } from './stadium.js?v=10';
+import { createBall } from './ball.js?v=10';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const mix = (a, b, v) => a + (b - a) * v;
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const V = (...args) => new T.Vector3(...args);
-const curve = (...coordinates) => new T.CatmullRomCurve3(coordinates.map((p) => V(...p)));
-const track = [
-  // A pitch-level reveal, shoulder portrait and the reverse of the shirt.
-  curve([0.2, 0.19, -0.82], [0.63, 0.23, -1.33], [1.42, 0.6, -2.7]),
-  curve([0.97, 1.46, -0.59], [1.03, 1.61, -0.06], [0.84, 1.7, 0.58]),
-  curve([-0.17, 1.37, 0.93], [-0.88, 1.18, 1.92], [-1.58, 0.79, 4.1]),
-  // Run, strike, a chase camera that accelerates past the flight path.
-  curve([-3.54, 0.64, 1.67], [-3.2, 0.81, 0.09], [-2.6, 0.33, -1.28]),
-  curve([1.03, 0.22, -0.63], [0.75, 0.11, -0.2], [0.6, 0.2, 0.42]),
-  curve([-1.5, 0.54, 1.95], [-0.85, 0.26, 1.34], [-0.47, -0.08, 1.05], [-0.42, -0.12, 1.41]),
-  curve([1.29, 1.24, -19.23], [1.76, 1.52, -18.91], [1.31, 0.77, -17.91], [0.08, 0.35, -16.59]),
-];
-const v1 = V(),
-  v2 = V();
+import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
+import { createPlayer } from './player.js';
+import { customHead } from './head.js';
+import { sampleStrike, loadMotion } from './motion.js';
+const { PI, cos, sin } = Math;
 function shadow(scaleX, scaleZ, alpha) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 128;
@@ -80,143 +69,401 @@ function rainfall(scene, mobile) {
     pos.needsUpdate = true;
   };
 }
-export function initMatch(container) {
+function squad(scene, gltf, mobile) {
+  const men = [];
+  const visitors = { shirt: '#e8e9dc', shorts: '#366495', trim: '#174985', name: 'AWAY' };
+  const add = (role, index, x, z, turn = PI) => {
+    const keeper = role === 'keeper',
+      home = role === 'home';
+    const player = createPlayer(gltf, {
+      lite: true,
+      number: index,
+      ...(home
+        ? { name: 'HOME' }
+        : keeper
+          ? { name: 'KEEPER', shirt: '#f25925', shorts: '#e44520', trim: '#151928' }
+          : visitors),
+    });
+    player.root.rotation.y = turn;
+    const stature = role === 'wall' ? [0.972, 1.03, 0.955, 1.006][men.length] : 1;
+    player.root.scale.set(0.94 + (index % 5) * 0.019, stature, 1);
+
+    const spot = shadow(1.5, 0.91, 0.87);
+    scene.add(player.root, spot);
+    const points = Object.fromEntries(Object.entries(player.restPose).map(([k, p]) => [k, p.clone()]));
+    men.push({ player, x, z, role, turn, spot, points });
+  };
+  // The defensive wall stands 9.15 metres from the spot.
+  for (let i = 0; i < 4; i++)
+    add('wall', [18, 4, 6, 15][i], -1.91 + i * 0.56, -9.23 - 0.055 * i, PI - 0.12 + i * 0.053);
+  add('keeper', 1, 0.46, -17.53);
+  add('home', 9, 4.16, -10.5, -0.3);
+  add('mark', 5, 4.52, -11.22, PI + 0.37);
+  add('home', 17, -5.38, -8.68, 0.25);
+  add('mark', 22, -5.82, -9.46, PI - 0.35);
+  if (!mobile) {
+    add('home', 8, 8.24, -3, 0.8);
+    add('mark', 12, 7.9, -6.2, PI + 0.67);
+    add('home', 11, -9.1, -2.1, -0.5);
+  }
+  function update(t, clock, target, near) {
+    const dive = smooth((t - 0.265) / 0.65),
+      drop = smooth((t - 0.85) / 0.47),
+      lean = smooth((t + 0.33) / 0.43);
+    for (let i = 0; i < men.length; i++) {
+      const { player: p, x, z, role, spot, points: b, turn } = men[i];
+      const keeper = role === 'keeper',
+        barrier = role === 'wall';
+      p.root.visible = spot.visible = !near;
+      if (near) continue;
+      const breath = sin(clock * 2.05 + i * 8.63);
+      const r = p.restPose;
+      for (const k in r) b[k].copy(r[k]);
+      let X = x,
+        Z = z,
+        Y = 0,
+        angle = 0;
+      if (keeper) {
+        if (target === 0) {
+          b.lElbow.set(-0.32, 1.62, -0.15);
+          b.rElbow.set(0.32, 1.62, -0.15);
+          for (let sign of [-1, 1]) {
+            const side = sign === 1 ? 'r' : 'l';
+            b[side + 'Wrist'].set(sign * 0.11, 1.85, -0.22);
+            b[side + 'Hand'].set(sign * 0.06, 1.96, -0.2);
+          }
+          Y = 0.27 * Math.max(0, sin(((t - 0.42) * PI) / 0.85)) * (t < 1.27 && t > 0.42);
+          X = x * (1 - dive);
+        } else {
+          X = x * (1 - dive) + target * (1.36 * dive + 0.39 * drop);
+          Y = 0.82 * dive - 0.69 * drop;
+          angle = target * 1.43 * dive;
+          for (const sign of [-1, 1]) {
+            const k = sign === 1 ? 'r' : 'l';
+            b[k + 'Elbow'].set(sign * mix(0.425, 0.25, dive), 1.33 + 0.323 * dive, -0.115);
+            b[k + 'Wrist'].set(sign * mix(0.62, 0.195, dive), 1.16 + 0.734 * dive, -0.165);
+            b[k + 'Hand'].set(sign * mix(0.745, 0.15, dive), 1.1 + 0.955 * dive, -0.18);
+            b[k + 'Knee'].z += -0.136 * (1 - dive) + 0.085 * sign * dive;
+            b[k + 'Ankle'].x += sign * 0.138;
+            b[k + 'Toe'].x += sign * 0.16;
+          }
+        }
+        const squat = 0.105 * (1 - dive) * (0.42 + 0.58 * lean);
+        for (let key of Object.keys(b)) if (!/Toe|Ankle|Knee/.test(key)) b[key].y -= squat;
+      } else if (barrier) {
+        const phase = clamp((t + 0.04 + 0.025 * i) / 0.69);
+        Y = 0.32 * 4 * phase * (1 - phase);
+        for (const sign of [-1, 1]) {
+          const k = sign === 1 ? 'r' : 'l';
+          b[k + 'Elbow'].set(sign * 0.235, 1.26, -0.032);
+          b[k + 'Wrist'].set(sign * 0.128, 1.062, -0.143);
+          b[k + 'Hand'].set(sign * 0.018, 1.006, -0.164);
+        }
+        b.head.y += breath * 0.006;
+        b.crown.x += 0.01 * sin(clock * 0.83 + i * 0.54) + [0.015, -0.017, 0.014, -0.01][i];
+        b.crown.z += [-0.01, 0.003, -0.008, 0.005][i];
+        b.head.x += 0.007 * sin(clock * 0.66 + i * 1.22);
+        b.lElbow.x += 0.026 * sin(i);
+        b.rElbow.x += 0.018 * cos(i * 2);
+        b.lWrist.y += i === 1 ? 0.13 : 0.03 * i;
+        b.rWrist.y += i === 1 ? 0.094 : 0.015 * i;
+        if (i === 2) {
+          b.lElbow.set(-0.231, 1.21, 0.012);
+          b.lWrist.set(-0.24, 1.005, -0.09);
+          b.lHand.set(-0.23, 0.904, -0.108);
+        }
+        if (i === 3) {
+          b.rElbow.set(0.22, 1.26, -0.07);
+          b.rWrist.set(0.065, 1.39, -0.177);
+          b.rHand.set(-0.072, 1.44, -0.149);
+        }
+      } else {
+        const stride = smooth((t + 0.66) / 2);
+        X -= Math.sign(x) * stride * 0.78;
+        Z -= stride * (role === 'home' ? 1.93 : 1.37);
+        for (const sign of [-1, 1]) {
+          const k = sign === 1 ? 'r' : 'l',
+            leg = sign * sin(t * 10 + i) * sin(PI * stride);
+          b[k + 'Knee'].z += leg * 0.14;
+          b[k + 'Ankle'].z += leg * 0.29;
+          b[k + 'Toe'].z += leg * 0.29;
+          b[k + 'Ankle'].y += Math.max(0, leg) * 0.13;
+          b[k + 'Toe'].y += Math.max(0, leg) * 0.18;
+          b[k + 'Elbow'].x = sign * 0.237;
+          b[k + 'Wrist'].x = sign * 0.254;
+          b[k + 'Hand'].x = sign * 0.253;
+          b[k + 'Wrist'].z -= leg * 0.255;
+          b[k + 'Hand'].z -= leg * 0.32;
+        }
+        b.head.y += breath * 0.006;
+      }
+      p.root.position.set(X, Y, Z);
+      p.root.rotation.set(0, turn, angle, 'YXZ');
+      spot.position.set(X + (keeper ? target * dive * 0.77 : 0), 0.008, Z);
+      spot.material.opacity = 0.84 - Y * 0.45;
+      p.pose(b);
+      if (barrier) {
+        p.head.rotateY([-0.22, 0.045, 0.16, -0.15][i]);
+        p.head.scale.set(1 + 0.082 * cos(i * 3), 0.98 - 0.045 * sin(i * 8), 1);
+      }
+    }
+  }
+  return update;
+}
+function blurredBackground(renderer, scene, player, ball) {
+  const target = new T.WebGLRenderTarget(320, 200, { depthBuffer: true });
+  const copy = new T.Scene(),
+    orth = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const material = new T.ShaderMaterial({
+    uniforms: { background: { value: target.texture }, stepUV: { value: new T.Vector2() } },
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:
+      'uniform sampler2D background; uniform vec2 stepUV; varying vec2 v; void main(){vec3 sum=vec3(0.);float weight=0.;for(int i=0;i<10;i++){float a=float(i)*2.3999;vec3 c=texture2D(background,v+vec2(sin(a),cos(a))*sqrt(float(i))*stepUV).rgb;float w=1.+3.*max(c.r,c.b);sum+=c*w;weight+=w;}gl_FragColor=vec4(sum/weight,1.);\n#include <colorspace_fragment>\n}',
+  });
+  copy.add(new T.Mesh(new T.PlaneGeometry(2, 2), material));
+  return (camera, aspect, close) => {
+    if (!close) {
+      renderer.render(scene, camera);
+      return;
+    }
+    const w = Math.max(110, Math.round(226 * aspect));
+    if (w !== target.width) {
+      target.setSize(w, 226);
+      material.uniforms.stepUV.value.set(0.8 / w, 0.8 / 226);
+    }
+    const bg = scene.background;
+    const hidden = [];
+    player.root.visible = false;
+    ball.visible = false;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    for (const part of scene.children)
+      if (part.visible && !part.isLight) {
+        hidden.push(part);
+        part.visible = false;
+      }
+    player.root.visible = true;
+    ball.visible = false;
+    scene.background = null;
+    renderer.render(copy, orth);
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(scene, camera);
+    renderer.autoClear = true;
+    ball.visible = true;
+    scene.background = bg;
+    hidden.forEach((o) => (o.visible = true));
+  };
+}
+export async function initMatch(container) {
   const mobile = matchMedia('(max-width:800px)').matches;
+  const [gltf, face] = await Promise.all([
+    new GLTFLoader().loadAsync(new URL('../assets/player.glb', import.meta.url).href),
+    customHead(mobile),
+    loadMotion(),
+    document.fonts.load('32px Anton'),
+  ]);
   const renderer = new T.WebGLRenderer({
     antialias: true,
     alpha: false,
     powerPreference: 'high-performance',
   });
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.05;
   const stage = new T.Scene(),
-    cam = new T.PerspectiveCamera(48, 1, 0.014, 240);
-  stage.background = new T.Color(0x050c14);
-  stage.fog = new T.FogExp2(0x102433, 0.011);
+    cam = new T.PerspectiveCamera(38, 1, 0.027, 260);
+  stage.background = new T.Color(0x07121d);
+  stage.fog = new T.FogExp2(0x122433, 0.008);
   const field = createStadium(stage, { mobile }),
-    player = createAthlete({ mobile }),
+    player = createPlayer(gltf, { hideHead: true }),
     ball = createBall();
-  const ambient = new T.HemisphereLight(0xecf7ff, 0x84968e, 1.7);
-  const key = new T.DirectionalLight(0xffe4b2, 2.8);
-  key.position.set(5, 7, 4);
-  const rim = new T.DirectionalLight(0xbcdafd, 4.3);
-  rim.position.set(-1.5, 2, -3);
-  const edge = new T.DirectionalLight(0xffedbd, 2.2);
-  edge.position.set(-4, 2, 1);
-  const contact = shadow(0.38, 0.34, 0.94),
-    base = shadow(1.1, 0.65, 0.68),
-    fall = shadow(0.96, 2.25, 0.43);
-  stage.add(ambient, key, rim, edge, player.root, ball, base, contact, fall);
-  const rain = rainfall(stage, mobile);
+  player.head.add(face);
+  face.position.set(0, 0.008, 0.006);
+  const ambient = new T.HemisphereLight(0xe1f1ff, 0x827363, 1.27);
+  const key = new T.DirectionalLight(0xffe3c5, 2.32);
+  key.position.set(5, 6, 1);
+  const rim = new T.DirectionalLight(0xddefff, 3.15);
+  rim.position.set(-2, 3, -4);
+  const edge = new T.DirectionalLight(0xffeedb, 2.66);
+  edge.position.set(-5, 2, 3);
+  const contact = shadow(0.42, 0.39, 0.94),
+    base = shadow(1.08, 0.83, 0.73),
+    fall = shadow(1.11, 2.9, 0.5);
+  const feet = [shadow(0.39, 0.55, 0.85), shadow(0.39, 0.55, 0.85)];
+  stage.add(ambient, key, rim, edge, player.root, ball, base, contact, fall, ...feet);
+  const crowd = squad(stage, gltf, mobile),
+    rain = rainfall(stage, mobile),
+    render = blurredBackground(renderer, stage, player, ball);
   const el = renderer.domElement;
   container.replaceChildren(el);
-  let targetRatio,
-    W = 0,
+  let W = 0,
     H = 0;
   function resize() {
     W = container.clientWidth || innerWidth;
     H = container.clientHeight || innerHeight;
     cam.aspect = W / H;
-    targetRatio = Math.min(devicePixelRatio || 1, mobile ? 1.65 : 1.4, Math.sqrt(2200000 / (W * H)));
-    renderer.setPixelRatio(targetRatio);
+    const gl = renderer.getContext(),
+      info = gl.getExtension('WEBGL_debug_renderer_info');
+    const cpu = info && /SwiftShader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    renderer.setPixelRatio(
+      Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.35, Math.sqrt((cpu ? 510000 : 1840000) / (W * H))),
+    );
     renderer.setSize(W, H, false);
   }
   resize();
-
-  function frame(t, wall, offset = 0, drift = 0) {
+  function frame(t, wall, view = 'back', pan = 0, target = 1, progress = 1) {
     if (W !== container.clientWidth || H !== container.clientHeight) resize();
-    const i = where(t),
-      u = clamp((t - marks[i]) / (marks[i + 1] - marks[i])),
-      v = mix(u, smooth(u), 0.56);
-    const phase =
-      t < 8.3
-        ? (t / 8.3) * 0.17
-        : t < 11.1
-          ? 0.17 + (0.3 * (t - 8.3)) / 2.8
-          : t < 12.65
-            ? 0.47 + (0.13 * (t - 11.1)) / 1.55
-            : t < 13.7
-              ? 0.6 + (0.105 * (t - 12.65)) / 1.05
-              : 0.705 + 0.295 * clamp((t - 13.7) / 5.85);
-    player.pose(phase, wall);
-    const run = clamp((phase - 0.18) / 0.42);
-    const root = player.root.position;
-    root.set(-0.16 - 0.47 * (1 - run), 0, 0.32 + 3.08 * (1 - run) - 0.83 * smooth((phase - 0.6) / 0.26));
-    base.position.set(root.x, 0.008, root.z - 0.11);
-    fall.position.set(root.x - 0.27, 0.007, root.z + 0.38);
-    fall.rotation.z = -0.48;
-    // About 0.84 s of flight expanded in time. A spinning ball curves toward the right post.
-    const f = clamp((t - 12.65) / (17.95 - 12.65)),
-      s = f * (1.12 - 0.12 * f),
-      after = Math.max(0, t - 17.95);
-    const pulse = after ? Math.sin(Math.min(Math.PI, after * 3.9)) * Math.exp(-1.65 * after) * 1.7 : 0;
-    ball.position.set(
-      2.65 * s + 1.18 * Math.sin(s * Math.PI) - 0.38 * Math.max(0, after - 0.34),
-      0.11 +
-        1.67 * s +
-        3.27 * s * (1 - s) -
-        Math.min(1.67, Math.max(0, after - 0.34) ** 2 * 1.52) +
-        0.21 * Math.abs(Math.sin(Math.max(0, after - 1.39) * 6)) * Math.exp(-Math.max(0, after - 1.39) * 2.2),
-      -19.53 * s - 0.77 * pulse + 1.03 * (1 - Math.exp(-Math.max(0, after - 0.37) * 1.4)),
-    );
-    ball.rotation.set(-s * 13.8 - after * 1.8, -s * 24.5 - after * 1.24, 0.47 + s * 4.3);
-    contact.position.set(ball.position.x, 0.008, ball.position.z);
-    contact.material.opacity = 0.87 / (ball.position.y + 0.89) ** 2;
-    contact.scale.setScalar(0.95 + ball.position.y * 0.55);
-    field.update(wall, pulse);
-    rain(wall);
-    const pos = track[i].getPointAt(v, v1),
-      aim = v2.set(0, 0, 0);
-    const narrow = clamp((1.12 - cam.aspect) * 1.6);
-    let angle = [39, 34, 42, 49, 39, 49, 60][i],
-      roll = 0;
-    if (i === 0) {
-      aim.set(-0.15, 0.24 + 0.55 * v, 1.05 + v);
-      angle += 7 * v + narrow * 15;
-    } else if (i === 1) {
-      pos.add(root);
-      aim.copy(root);
-      aim.y = 1.565 - 0.083 * v;
-      angle += narrow * 18;
-      roll = 0.025;
-    } else if (i === 2) {
-      pos.add(root);
-      aim.copy(root);
-      aim.y = 1.36 - 0.45 * v;
-      aim.x += 0.32 * v;
-      angle += narrow * 16;
-    } else if (i === 3) {
-      pos.add(root);
-      aim.set(root.x, 0.82, root.z - 0.41);
-      angle += narrow * 22;
-      roll = mix(0.007, -0.077, v);
-    } else if (i === 4) {
-      pos.z += ball.position.z;
-      pos.x += ball.position.x;
-      aim.copy(ball.position);
-      aim.y += 0.073;
-      angle += narrow * 18;
-      roll = -0.055;
-    } else if (i === 5) {
-      pos.add(ball.position);
-      aim.copy(ball.position);
-      aim.y += 0.07;
-      angle += narrow * 19;
-      roll = 0.08 * Math.sin(v * 4);
-    } else {
-      aim.copy(ball.position);
-      aim.y += 0.24 * smooth(after - 1);
-      angle += narrow * 18;
+    const b = sampleStrike(t, player.restPose);
+    player.pose(b);
+    const waiting = t < -1.6;
+    if (waiting) {
+      player.head.quaternion.slerp(
+        new T.Quaternion().setFromEuler(
+          new T.Euler(-0.056 + 0.043 * sin(wall * 1.3), -0.28 + 0.074 * sin(wall * 0.92), 0.03, 'YXZ'),
+        ),
+        smooth((-t - 1.6) / 0.6) * 0.88,
+      );
     }
-    const pan = Math.min(0.65, Math.max(0.05, pos.distanceTo(aim) * 0.056));
-    pos.x += drift * pan;
+    const root = b.hips,
+      head = b.head;
+    base.position.set(root.x, 0.008, root.z);
+    fall.position.set(root.x - 0.5, 0.007, root.z + 0.66);
+    fall.rotation.z = -0.68;
+    [b.lAnkle, b.rAnkle].forEach((p, i) => {
+      feet[i].position.set(p.x, 0.01, p.z - 0.08);
+      feet[i].material.opacity = 0.86 * (1 - clamp((p.y - 0.12) * 3));
+    });
+    // A 19.5 m free kick. The near wall forces the left shot over a jumping defender.
+    const f = clamp(t / 0.884),
+      s = f * (1.1 - 0.1 * f),
+      after = Math.max(0, t - 0.884),
+      y = target < 0 ? 1.87 : target > 0 ? 1.78 : 1.72;
+    const x = target * 2.65,
+      pulse = after && target ? Math.sin(Math.min(PI, after * 5.2)) * Math.exp(-2.2 * after) * 1.67 : 0;
+    const height = 0.11 + (y - 0.11) * s + (target === -1 ? 5.98 : target === 0 ? 5.94 : 3.67) * s * (1 - s);
+    ball.position.set(
+      x * s + target * 0.88 * sin(s * PI) - 0.31 * target * clamp((after - 0.18) * 1.5),
+      Math.max(
+        0.11,
+        height -
+          Math.min(y - 0.11, Math.max(0, after - 0.12) ** 2 * 4.8) +
+          0.17 * Math.abs(sin(Math.max(0, after - 0.713) * 10)) * Math.exp(-Math.max(0, after - 0.713) * 3),
+      ),
+      -19.53 * s - 0.77 * pulse + 1.03 * (1 - Math.exp(-Math.max(0, after - 0.3) * 2)),
+    );
+    if (target === 0 && t >= 0.76) {
+      const u = Math.max(0, t - 0.76);
+      ball.position.set(
+        -0.782 * u,
+        0.11 + Math.abs(cos(u * 2.71)) * 1.98 * Math.exp(-0.8 * u),
+        -17.05 + 3.44 * (1 - Math.exp(-1.4 * u)),
+      );
+    }
+    ball.rotation.set(-s * 14.1 - after * 1.8, -s * 25.1 - after * 1.24, 0.47 + s * 4.3);
+    contact.position.set(ball.position.x, 0.009, ball.position.z);
+    contact.material.opacity = 0.88 / (ball.position.y + 0.89) ** 2;
+    contact.scale.setScalar(0.95 + ball.position.y * 0.55);
+    const aim = V(),
+      pos = V(),
+      p = ball.position,
+      narrow = clamp((1.25 - cam.aspect) * 1.35),
+      sweep = pan * 0.45 + sin(wall * 0.42) * 0.1;
+    let lens = 33,
+      close = false;
+    const z = 1 - progress;
+    if (view === 'face') {
+      pos.copy(head).add(V(0.24 + 0.31 * sweep + 0.77 * z, 0.03 + 0.08 * z, -1.93 - 0.38 * z));
+      aim.copy(head);
+      aim.y -= 0.084;
+      lens = 16.2 + narrow * 7;
+      close = true;
+    } else if (view === 'back') {
+      pos.copy(root).add(V(-0.44 + 0.62 * sweep - z * 0.85, 0.66 + z * 0.21, 2.03 + 0.92 * z));
+      aim.copy(root);
+      aim.y = 1.395;
+      lens = 30 + narrow * 16;
+      close = true;
+    } else if (view === 'wide') {
+      const track = smooth((t + 0.31) / 1.35);
+      pos.set(-30 + 7 * narrow, 13 + 3 * narrow, 3 + 2.25 * sweep + 16 * narrow);
+      aim.set(-0.35 + target * track, 0.89, -7.9 - 6.5 * track + 0.55 * narrow * (1 - track));
+      lens = (32 + z * 4 - 10 * track) * (1 + narrow * 0.98);
+    } else if (view === 'tunnel') {
+      pos.set(-0.18 + 0.27 * sweep, 2.87, 0.92 + z * 0.2);
+      aim.set(0, 0.82, -18);
+      lens = Math.max(18 + z * 1.8, (2 * Math.atan(0.24 / cam.aspect) * 180) / PI);
+    } else if (view === 'aim') {
+      pos.set(-0.67 + 0.38 * sweep, 1.75 + 0.55 * z, 6.46 + z * 2.35 + narrow * 1.35);
+      aim.set(-0.18 - 1.2 * narrow, 0.95, -5.9);
+      lens = 26 + narrow * 34;
+    } else if (view === 'run') {
+      pos.copy(root).add(V(-5.2, 0.24, -2.5 + sweep * 0.4 + z * 1.65));
+      aim.copy(root);
+      aim.z -= 0.51;
+      aim.y = 0.9;
+      lens = 25 + 26 * narrow;
+    } else if (view === 'boot') {
+      pos.set(1.42, 0.29, -0.47 + sweep);
+      aim.set(-0.145, 0.255, 0);
+      lens = 27 + narrow * 15;
+    } else if (view === 'net') {
+      if (t < 0.52) {
+        pos.set(3.19, 1.16, -19.2);
+        aim.set(0.28, 1.01, -3.4);
+        lens = 61 + narrow * 28;
+      } else {
+        pos.set(1.14 * (target || 1), 1.02, -18.77);
+        aim.copy(p);
+        aim.y += 0.025;
+        lens = 46 + narrow * 19;
+      }
+    } else if (view === 'chase') {
+      pos.copy(p).add(V(-0.68 * (target || 1), 0.095, 1.45));
+      aim.copy(p);
+      aim.y += 0.06;
+      lens = 46 + narrow * 22;
+    } else if (view === 'save') {
+      pos.set(-2.97, 1.27, -13.66);
+      aim.set(0.16, 1.54, -17.31);
+      lens = 35 + narrow * 21;
+    } else if (view === 'line') {
+      pos.set(-4.55, 1.17, -16.1);
+      aim.set(0.35, 1.18, target === 0 ? -17.05 : -15.74);
+      lens = 58 + 29 * narrow;
+    } else {
+      const w = smooth((t - 0.015) / 0.98);
+      pos.set(-1.77 + sweep, -0.23 * w + 1.74, 6.8 - w * 4.28);
+      aim.set(-0.48 * (1 - w) + 0.57 * p.x * w, 1.02 + w * 0.31, -1.9 - 14.9 * w);
+      lens = 31 + narrow * 35 - w * 13;
+      pos.x += w * 4.05;
+    }
+    if (close) {
+      // A cool floodlight key and a slightly amber shoulder edge for the two close cameras.
+      rim.intensity = view === 'face' ? 2.35 : 4.18;
+      key.intensity = 2.58;
+      edge.intensity = view === 'back' ? 1.97 : 3.3;
+    } else {
+      rim.intensity = 3.15;
+      key.intensity = 2.32;
+      edge.intensity = 2.66;
+    }
+    crowd(t, wall, target, close);
+    field.update(wall, pulse, x, y);
+    rain(wall);
     cam.position.copy(pos);
-    cam.fov = angle;
+    cam.fov = lens;
     cam.lookAt(aim);
-    cam.rotateZ(roll);
-    cam.setViewOffset(W, H, offset * W, 0, W, H);
     cam.updateProjectionMatrix();
-    renderer.render(stage, cam);
+    render(cam, cam.aspect, close);
+    if (view === 'tunnel') {
+      return [-1, 0, 1].map((d) => {
+        const c = V(2.65 * d, 1.79, -18).project(cam);
+        return [(1 + c.x) * 50, (1 - c.y) * 50];
+      });
+    }
   }
-  return { frame, resize, canvas: el };
+  return { canvas: el, frame, resize };
 }

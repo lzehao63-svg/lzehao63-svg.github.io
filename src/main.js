@@ -1,11 +1,11 @@
 import { icon } from './icons.js';
-import { marks, where, shotNames } from './timeline.js';
-import { chapter, labels, links, names, number } from './content.js';
+
+import { chapter, labels, links, names, number } from './content.js?v=10';
 import { setSound, soundMode, cue } from './audio.js';
 const $ = (s) => document.querySelector(s),
   all = (s) => Array.from(document.querySelectorAll(s));
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
-const duration = marks.at(-1);
+
 let lang = 0,
   mode = 'home',
   section = 0,
@@ -24,8 +24,7 @@ let game,
   frameId = 0,
   pan = 0,
   offset = 0;
-let currentShot = -1,
-  changed = true,
+let changed = true,
   folioEpoch = 0;
 const t2 = (zh, en) => (lang ? en : zh);
 const setLabel = (el, text) => el.setAttribute('aria-label', text);
@@ -62,10 +61,11 @@ function translate() {
   setLabel($('#language'), t2('Switch to English', '切换到中文'));
   setLabel($('#chapters'), t2('个人站章节', 'Portfolio sections'));
   setLabel($('.brand'), t2('李泽昊 · 主场', 'Li Zehao · Home'));
-  setLabel($('#film'), t2('七镜头开场', 'Seven-shot opening film'));
-  setLabel($('.backdrop'), t2('返回主场', 'Back home'));
+  setLabel($('#film'), t2('互动任意球', 'Interactive free kick'));
+  setLabel($('.backdrop'), t2('切换机位', 'Switch camera'));
+  setLabel($('.exit'), t2('退出', 'Exit'));
   setLabel($('.close'), t2('关闭', 'Close'));
-  setLabel($('#seek'), t2('播放进度', 'Seek'));
+
   $('#chapters').innerHTML = names
     .map(
       (n, i) =>
@@ -86,25 +86,10 @@ function translate() {
         '</button>',
     )
     .join('');
-  $('#cuts').innerHTML = shotNames
-    .map(
-      (s, i) =>
-        '<button data-cut="' +
-        i +
-        '" aria-label="' +
-        s[lang] +
-        '" title="' +
-        s[lang] +
-        '">' +
-        number(i + 1) +
-        '</button>',
-    )
-    .join('');
   audioUI();
   updateFull();
-  currentShot = -1;
   if (mode === 'folio') renderChapter(false);
-  if (mode === 'film') controls();
+  if (mode === 'film') updateHud();
 }
 $('#language').onclick = $('#change-lang').onclick = () => {
   lang = 1 - lang;
@@ -115,8 +100,9 @@ $('#language').onclick = $('#change-lang').onclick = () => {
   cue('page');
 };
 function renderChapter(reset) {
+  cameraLabel();
   $('#chapter-no').textContent = number(section + 1) + ' / 04  —  ' + labels[section];
-  $('.fieldmark').innerHTML = '<span>LI ZEHAO &nbsp;/&nbsp; 07</span><b>' + labels[section] + '.</b>';
+  $('.fieldmark').innerHTML = '<span>LEEZY &nbsp;/&nbsp; 10</span><b>' + labels[section] + '.</b>';
   $('#content').innerHTML = chapter(section, lang, selection);
   if (reset) $('.sheet-scroll').scrollTop = 0;
   $('.prev span:nth-child(2)').textContent = names[(section + 3) % 4][lang];
@@ -135,6 +121,7 @@ function renderChapter(reset) {
     .join('');
 }
 function selectPage(i, selected = 0) {
+  if (i !== section) switchView();
   const epoch = ++folioEpoch,
     el = $('#content');
   const change = () => {
@@ -176,77 +163,282 @@ $('.expand').onclick = async () => {
     $('.expand').hidden = true;
   }
 };
-function controls() {
-  const shot = where(t);
-  if (currentShot !== shot) {
-    currentShot = shot;
-    $('.counter').textContent = number(shot + 1) + ' / 07';
-    $('#shot').textContent = shotNames[shot][lang];
-    all('[data-cut]').forEach((b, i) => b.setAttribute('aria-current', i === shot));
-  }
-  $('#stamp').textContent = '00:' + number(Math.floor(t)) + ' / 00:21';
-  const input = $('#seek');
-  input.value = t;
-  input.style.setProperty('--progress', (t / duration) * 100 + '%');
-  const ended = t >= duration,
-    btn = $('.toggle');
-  putIcon(btn, ended ? 'RotateCcw' : playing ? 'Pause' : 'Play');
-  setLabel(btn, ended ? t2('重新播放', 'Replay') : playing ? t2('暂停', 'Pause') : t2('播放', 'Play'));
-  $('.filmend').hidden = !ended;
+// Live match states. The visitor chooses when to advance and where to strike.
+// A replay uses the last take and the same world-space shot, from a different camera.
+const replayViews = ['wide', 'behind', 'net', 'chase'];
+const viewName = {
+  back: ['背号', 'Shirt'],
+  face: ['球员特写', 'Portrait'],
+  wide: ['转播席', 'Broadcast'],
+  aim: ['主罚视角', 'Free kick'],
+  behind: ['跟拍', 'Tracking'],
+  run: ['边线', 'Touchline'],
+  net: ['门内', 'Goal cam'],
+  boot: ['触球', 'Strike'],
+  chase: ['球路', 'Ball cam'],
+  line: ['门线', 'Goal line'],
+  tunnel: ['球门', 'Target'],
+};
+const sceneOptions = [
+  ['face', 'back', 'aim'],
+  ['wide', 'run', 'behind'],
+  ['chase', 'net', 'line', 'wide'],
+  ['boot', 'aim', 'run', 'tunnel', 'wide', 'behind'],
+];
+const folioTiming = {
+  back: [-5, -3],
+  face: [-4.9, -3],
+  aim: [-4, -2.25],
+  wide: [-1.86, 0.97],
+  run: [-1.45, -0.3],
+  behind: [-0.49, 0.71],
+  net: [0.65, 1.14],
+  chase: [0.11, 0.745],
+  boot: [-0.127, 0.008],
+  line: [0.25, 0.927],
+  tunnel: [-4.8, -3],
+};
+let phase = 'intro',
+  pick = 1,
+  take = 0,
+  action = 'behind',
+  lens = 0,
+  replay = false,
+  goal = false,
+  lastCamera = '',
+  sceneClock = 0;
+let switchToken = 0;
+const stopAt = 1.59;
+function switchView() {
+  const swipe = $('#wipe');
+  if (reduced.matches) return;
+  swipe.getAnimations().forEach((a) => a.cancel());
+  swipe.animate(
+    [
+      { transform: 'translate3d(-130%,0,0) skew(-17deg)' },
+      { transform: 'translate3d(0,0,0) skew(-17deg)', offset: 0.42 },
+      { transform: 'translate3d(128%,0,0) skew(-17deg)' },
+    ],
+    { duration: 470, easing: 'cubic-bezier(.5,.04,.21,1)' },
+  );
 }
-function play(on) {
-  if (on && t >= duration) t = 0;
-  playing = on;
+function transition(fn) {
+  const token = ++switchToken;
+  if (reduced.matches) {
+    fn();
+    return;
+  }
+  switchView();
+  setTimeout(() => {
+    if (token === switchToken) fn();
+  }, 154);
+}
+function resetLens() {
+  sceneClock = 0;
   last = 0;
+  pan = offset = 0;
   changed = true;
-  soundMode(mode, playing);
-  controls();
+  lastCamera = '';
+  $('.lens span').textContent = viewName[sceneOptions[section][lens]][lang];
   drawNow();
 }
-function seek(time) {
-  t = Math.min(duration, Math.max(0, time));
-  changed = true;
-  if (t >= duration) play(false);
-  controls();
-  drawNow();
+function seeAngle(next) {
+  transition(() => {
+    lens = next % sceneOptions[section].length;
+    resetLens();
+  });
+  cue('page');
 }
-$('#seek').oninput = (e) => seek(+e.target.value);
-$('#cuts').onclick = (e) => {
-  const b = e.target.closest('[data-cut]');
-  if (b) {
-    seek(marks[+b.dataset.cut]);
-    cue('page');
+function cameraLabel() {
+  const list = sceneOptions[section];
+  lens = section > 1 && selection >= 0 ? selection % list.length : 0;
+  setLabel($('.backdrop'), t2('切换机位', 'Switch camera'));
+  setLabel($('.lens'), t2('切换机位', 'Switch camera'));
+  resetLens();
+}
+$('.backdrop').onclick = $('.lens').onclick = () => seeAngle(lens + 1);
+function updateHud() {
+  $('#director').dataset.replay = replay ? 'yes' : 'no';
+
+  const scoring = phase === 'result',
+    aiming = phase === 'aim',
+    live = phase === 'flight';
+  $('#director').dataset.phase = phase;
+  $('#onair').textContent = replay ? 'LEEZY TV  /  REPLAY' : still ? 'LEEZY TV  /  STILLS' : 'LEEZY TV';
+  $('.spots').hidden = !aiming;
+  const alt = $('#alt'),
+    next = $('#advance'),
+    opts = $('#options');
+  let title, note, primary, second;
+  const points = [t2('左上角', 'Top left'), t2('中路', 'Centre'), t2('右上角', 'Top right')];
+  opts.innerHTML = '';
+  $('.spots').innerHTML = '';
+  if (phase === 'intro') {
+    title = 'LEEZY';
+    note = t2('10    /    李泽昊     ·     任意球', '10    /    LI ZEHAO     ·     FREE KICK');
+    primary = t2('观察人墙', 'Read the wall');
+    second = take ? t2('看背号', 'Back view') : t2('看正面', 'Face view');
+  } else if (phase === 'set') {
+    title = t2('禁区前任意球', 'Free kick');
+    note = t2('主场    /    转播席', 'HOME    /    MAIN CAMERA');
+    primary = t2('选择落点', 'Pick a target');
+    second = take ? t2('转播全景', 'Wide view') : t2('主罚视角', 'Player view');
+  } else if (aiming) {
+    title = t2('瞄准' + points[pick + 1], 'Aim · ' + points[pick + 1]);
+    note = t2('点选球门上的落点', 'SELECT A TARGET IN THE GOAL');
+    primary = t2('射门', 'Shoot');
+    second = t2('重新观察', 'Read the wall');
+    $('.spots').innerHTML = points
+      .map(
+        (v, i) =>
+          '<button data-target="' +
+          (i - 1) +
+          '" aria-label="' +
+          v +
+          '" aria-pressed="' +
+          (i === pick + 1) +
+          '"><i></i></button>',
+      )
+      .join('');
+  } else {
+    title = live ? viewName[action][lang] : goal ? t2('进球！', 'GOAL!') : t2('门将扑出', 'Saved!');
+    note = live
+      ? replay
+        ? t2('慢动作回放', 'SLOW MOTION')
+        : t2('10    /    LEEZY', '10    /    LEEZY')
+      : '10    /    LEEZY     ·     ' + points[pick + 1];
+    primary = live ? (playing ? t2('定格', 'Freeze') : t2('继续', 'Resume')) : t2('再踢一次', 'Go again');
+    second = live ? t2('换机位', 'Camera') : t2('项目高光', 'Projects');
+    if (scoring) {
+      opts.innerHTML =
+        '<span>' +
+        t2('回放', 'Replay') +
+        '</span>' +
+        replayViews
+          .map((v, i) => '<button data-replay="' + v + '">' + viewName[v][lang] + '</button>')
+          .join('');
+    }
   }
+  $('#score').textContent = goal ? '1 – 0' : '0 – 0';
+  $('#clock').textContent =
+    phase === 'intro' ? '89:47' : phase === 'set' ? '89:50' : aiming ? '89:52' : scoring ? '89:56' : '89:53';
+  $('#eyebrow').textContent = note;
+  $('#callout').textContent = title;
+  alt.innerHTML =
+    (scoring ? icon('Layers3') : icon(aiming ? 'ArrowLeft' : 'Aperture')) + '<span>' + second + '</span>';
+  next.innerHTML =
+    '<span>' +
+    primary +
+    '</span>' +
+    icon(live ? (playing ? 'Pause' : 'Play') : aiming ? 'Target' : scoring ? 'RotateCcw' : 'ArrowRight');
+  const lower = $('.lower');
+  if (!reduced.matches)
+    lower.animate(
+      [
+        { transform: 'translateX(-14px)', opacity: 0 },
+        { transform: 'translateX(0)', opacity: 1 },
+      ],
+      { duration: 320 },
+    );
+}
+function goPhase(value, angle) {
+  const was = phase;
+  phase = value;
+  take = 0;
+  playing = value === 'flight';
+  replay = !!angle;
+  if (value === 'intro' || value === 'aim' || value === 'set') {
+    goal = false;
+    t = -3.55;
+  }
+  if (playing) {
+    action = angle || 'behind';
+    t = replay ? -0.82 : -2.53;
+  }
+  if (value === 'result') {
+    replay = false;
+    t = stopAt;
+  }
+  soundMode(mode, playing);
+  last = 0;
+  sceneClock = 0;
+  changed = true;
+  updateHud();
+  drawNow();
+}
+function hold() {
+  playing = !playing;
+  soundMode(mode, playing);
+  changed = true;
+  last = 0;
+  updateHud();
+  drawNow();
+}
+function advance() {
+  if (!ready) return;
+  if (phase === 'flight') {
+    hold();
+    return;
+  }
+  const phaseNext = { intro: 'set', set: 'aim', aim: 'flight', result: 'aim' }[phase];
+  cue('page');
+  transition(() => goPhase(phaseNext));
+}
+$('#advance').onclick = advance;
+$('#alt').onclick = () => {
+  if (phase === 'result') {
+    navigate('projects');
+    return;
+  }
+  cue('page');
+  transition(() => {
+    if (phase === 'aim') {
+      goPhase('set');
+      return;
+    }
+    if (phase === 'flight') action = replayViews[(replayViews.indexOf(action) + 1) % replayViews.length];
+    else take = 1 - take;
+    last = 0;
+    sceneClock = 0;
+    changed = true;
+    updateHud();
+    drawNow();
+  });
 };
-$('.toggle').onclick = () => play(!playing);
-$('#restart').onclick = () => {
-  seek(0);
-  play(true);
-  $('.toggle').focus();
-  cue('enter');
+function choose(v) {
+  pick = v;
+  all('.spots button').forEach((el, i) => el.setAttribute('aria-pressed', i === pick + 1));
+  const text = [t2('左上角', 'Top left'), t2('中路', 'Centre'), t2('右上角', 'Top right')][pick + 1];
+  $('#callout').textContent = t2('瞄准' + text, 'Aim · ' + text);
+  cue('page');
+  changed = true;
+  drawNow();
+}
+$('#director').onclick = (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  if (btn.hasAttribute('data-target')) choose(+btn.dataset.target);
+  if (btn.dataset.replay) transition(() => goPhase('flight', btn.dataset.replay));
 };
-$('#film').onclick = (e) => {
-  if (e.target === $('#film')) play(!playing);
-};
-const moments = [6.35, 9.8, 18.24, 12.65];
-function setStill(index) {
+function setStill(view) {
   const el = $('.standin');
-  if (el.dataset.current !== String(index)) {
-    el.dataset.current = index;
-    el.style.backgroundImage = 'url("./assets/shot-' + index + '.webp")';
+  if (el.dataset.current !== view) {
+    el.dataset.current = view;
+    el.style.backgroundImage = 'url("./assets/angles/' + view + '.webp")';
   }
 }
 function fallback() {
+  document.body.classList.add('fallback');
   game = null;
   ready = still = true;
   $('#render').replaceChildren();
   $('#loading').hidden = true;
   changed = true;
-  for (let i = 0; i < 7; i++) new Image().src = './assets/shot-' + i + '.webp';
+  if (mode === 'film') updateHud();
   drawNow();
 }
 async function prepare() {
-  setStill(where(mode === 'film' ? t : moments[section]));
+  setStill(mode === 'film' ? 'back' : sceneOptions[section][lens]);
   if (ready) {
     drawNow();
     return;
@@ -254,18 +446,19 @@ async function prepare() {
   if (pending) return;
   pending = (async () => {
     try {
-      const mod = await import('./match.js');
-      const test = document.createElement('canvas');
-      if (!test.getContext('webgl2')) return fallback();
-      test.getContext('webgl2').getExtension('WEBGL_lose_context')?.loseContext();
-      game = mod.initMatch($('#render'));
+      const mod = await import('./match.js?v=10');
+      const test = document.createElement('canvas').getContext('webgl2');
+      if (!test) return fallback();
+      test.getExtension('WEBGL_lose_context')?.loseContext();
+      game = await mod.initMatch($('#render'));
       game.canvas.addEventListener('webglcontextlost', fallback, { once: true });
       ready = true;
       changed = true;
       $('#loading').hidden = true;
       last = 0;
       drawNow();
-    } catch {
+    } catch (err) {
+      console.warn('Still fallback', err.message);
       fallback();
     }
   })();
@@ -277,39 +470,104 @@ function drawNow() {
 function draw(now) {
   frameId = 0;
   if (mode === 'home' || document.hidden) return;
-  const active = mode === 'film' ? playing : !reduced.matches && !still;
-  if (!changed && !active) return;
-  if (!changed && now - lastDraw < (mode === 'film' ? 14 : 40)) {
+  const live = mode === 'film',
+    moving = live && phase === 'flight' && playing;
+  const active = moving || (!reduced.matches && !still && (!live || phase !== 'flight'));
+  if (!active && !changed) return;
+  if (!changed && now - lastDraw < (moving ? 14 : 40)) {
     drawNow();
     return;
   }
-  const dt = last ? Math.min(0.8, (now - last) / 1000) : 0;
+  const dt = last ? Math.min(0.35, (now - last) / 1000) : 0;
   last = lastDraw = now;
-  if (active) wall += dt;
-  if (mode === 'film' && playing) {
-    const prev = t;
-    t = Math.min(duration, t + dt);
-    if (prev < 12.65 && t >= 12.65) cue('kick');
-    if (prev < 17.95 && t >= 17.95) cue('net');
-    if (t >= duration) {
-      playing = false;
-      soundMode(mode, false);
-    }
-    controls();
+  if (active) {
+    wall += dt;
+    sceneClock += dt;
   }
-  offset += (pan - offset) * 0.075;
-  const movie = mode === 'film';
-  const moment = movie ? t : moments[section];
-  if (still) setStill(where(moment));
-  else {
+  if (moving) {
+    const prev = t;
+    t += dt * (replay ? (t < -0.25 ? 0.45 : t < 0.94 ? 0.245 : 0.61) : t < -0.35 ? 1 : 0.72);
+    if (prev < 0 && t >= 0) cue('kick');
+    if (prev < 0.87 && t >= 0.87) {
+      cue('net');
+      goal = pick !== 0;
+      $('#score').textContent = goal ? '1 – 0' : '0 – 0';
+    }
+    $('#clock').textContent = '89:' + Math.min(56, 53 + Math.floor((t + 2.53) * 0.85));
+    if (t >= stopAt) {
+      goPhase('result');
+      switchView();
+    }
+  }
+  let key,
+    time = t;
+  if (live) {
+    if (phase === 'intro') {
+      key = take ? 'face' : 'back';
+      time = -5.3 + Math.sin(wall * 0.85) * 1.26;
+    }
+    if (phase === 'set') {
+      key = take ? 'aim' : 'wide';
+      time = -4.2 + Math.sin(wall) * 0.97;
+    }
+    if (phase === 'aim') key = 'tunnel';
+    if (phase === 'flight') {
+      key = action;
+      if (replay && action === 'chase' && t < 0.055) key = 'boot';
+      if (!replay && action === 'behind' && t > 0.16) key = 'wide';
+      if (key !== lastCamera && lastCamera && key !== 'boot') $('#callout').textContent = viewName[key][lang];
+    }
+    if (phase === 'result') {
+      key = goal ? 'chase' : 'save';
+      time = goal ? 1.08 : 0.82;
+    }
+  } else {
+    key = sceneOptions[section][lens];
+    const [start, end] = folioTiming[key],
+      f = reduced.matches ? 1 : Math.min(1, sceneClock / (key === 'wide' ? 3.35 : 2.45));
+    time = start + (end - start) * f * f * (3 - 2 * f);
+    if (key === 'back' || key === 'face') time = -5.25 + 1.2 * Math.sin(wall * 0.8);
+  }
+  offset += (pan - offset) * 0.089;
+  let coords;
+  if (still) {
+    let image = key;
+    if (live && phase === 'flight' && key === 'behind')
+      image = t < -0.45 ? 'run' : t < 0.08 ? 'boot' : 'chase';
+    if (live && phase === 'result') image = goal ? (pick === 1 ? 'net' : 'left') : 'save';
+    setStill(image);
+    const w = $('#stage').clientWidth,
+      h = $('#stage').clientHeight;
+    const aspect = w / h,
+      scale = Math.min(aspect / 1.778, 1);
+    coords = [
+      [25, 50 - 16 * scale],
+      [50, 50 - 16 * scale],
+      [75, 50 - 16 * scale],
+    ];
+  } else {
     try {
-      game.frame(moment, wall, 0, movie || reduced.matches ? 0 : offset + Math.sin(wall * 0.6) * 0.24);
-    } catch (e) {
-      console.warn('Using stills', e.message);
+      const u = reduced.matches || moving ? 1 : Math.min(1, sceneClock / 1.52);
+      coords = game.frame(
+        time,
+        wall,
+        key,
+        reduced.matches ? 0 : offset,
+        live ? pick : 1,
+        1 - Math.pow(1 - u, 3),
+      );
+    } catch (err) {
+      console.warn('Scene render failed', err.message);
       fallback();
       return;
     }
   }
+  if (coords && live && phase === 'aim')
+    all('.spots button').forEach((b, i) => {
+      b.style.left = coords[i][0] + '%';
+      b.style.top = coords[i][1] + '%';
+    });
+  lastCamera = key;
   changed = false;
   if (active) drawNow();
 }
@@ -321,6 +579,8 @@ function route(next, index = 0, selected = 0) {
     cue('page');
     return;
   }
+  ++switchToken;
+  if (next !== 'home') switchView();
   const epoch = ++departure;
   if (before === 'home') lastFocus = document.activeElement;
   mode = next;
@@ -355,9 +615,8 @@ function route(next, index = 0, selected = 0) {
   panel.inert = false;
   panel.classList.remove('closing');
   if (next === 'film') {
-    t = 0;
-    playing = true;
-    controls();
+    pick = 1;
+    goPhase('intro');
     $('.exit').focus({ preventScroll: true });
   } else {
     playing = false;
@@ -386,7 +645,7 @@ function readRoute() {
 const back = () => (history.state?.own ? history.back() : navigate(''));
 window.addEventListener('popstate', readRoute);
 $('#watch').onclick = () => navigate('film');
-$('#view').onclick = $('#tofolio').onclick = () => navigate('projects');
+$('#view').onclick = () => navigate('projects');
 all('[data-back]').forEach((btn) => (btn.onclick = back));
 $('.prev').onclick = () => navigate(links[(section + 3) % 4]);
 $('.next').onclick = () => navigate(links[(section + 1) % 4]);
@@ -394,6 +653,14 @@ document.addEventListener('click', (e) => {
   const btn = e.target.closest('button');
   if (!btn) return;
   const d = btn.dataset;
+  if (d.angle !== undefined) {
+    seeAngle(+d.angle);
+    return;
+  }
+  if (d.flip !== undefined) {
+    seeAngle(lens === 0 ? 1 : 0);
+    return;
+  }
   if (d.go !== undefined) navigate(links[+d.go]);
   if (d.project !== undefined) {
     navigate('projects', +d.project);
@@ -410,6 +677,7 @@ document.addEventListener('click', (e) => {
     selection = selection === +d.case ? -1 : +d.case;
     all('[data-case]').forEach((b, i) => b.setAttribute('aria-expanded', i === selection));
     cue('page');
+    seeAngle(selection === -1 ? lens + 1 : selection);
     if (selection !== -1)
       setTimeout(
         () =>
@@ -421,6 +689,7 @@ document.addEventListener('click', (e) => {
   }
   if (d.skill !== undefined) {
     selection = +d.skill;
+    seeAngle(selection);
     cue('page');
     const tmp = document.createElement('div');
     tmp.innerHTML = chapter(3, lang, selection);
@@ -451,20 +720,19 @@ document.addEventListener('keydown', (e) => {
       (e.shiftKey ? end : first)?.focus();
     }
   }
-  if (e.target.tagName === 'INPUT') return;
-  if (
-    e.code === 'Space' &&
-    mode === 'film' &&
-    ![...all('.filmtools button,.filmend button,#cuts button')].includes(e.target)
-  ) {
+  if (e.code === 'Space' && mode === 'film' && e.target === $('.exit')) {
     e.preventDefault();
-    play(!playing);
+    advance();
+    return;
   }
   const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
   if (!step) return;
   e.preventDefault();
-  if (mode === 'film') seek(marks[Math.max(0, Math.min(6, where(t) + step))]);
-  else navigate(links[(section + step + 4) % 4]);
+  if (mode === 'film') {
+    if (phase === 'aim') choose(((pick + 1 + step + 3) % 3) - 1);
+    else if (phase === 'result') transition(() => goPhase('flight', step === 1 ? 'chase' : 'wide'));
+    else $('#alt').click();
+  } else navigate(links[(section + step + 4) % 4]);
 });
 window.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse') pan = (e.clientX / innerWidth) * 2 - 1;

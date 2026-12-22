@@ -63,7 +63,7 @@ function panelMap() {
         ctx.font = '900 164px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = gold;
-        ctx.fillText('07', 0, 45);
+        ctx.fillText('10', 0, 45);
         ctx.fillRect(-54, 67, 108, 4);
         ctx.restore();
       }
@@ -127,7 +127,7 @@ function leatherNormal() {
 
 export function createBall() {
   const root = new THREE.Group();
-  root.name = 'Match ball 07';
+  root.name = 'Match ball 10';
   const pts = [],
     uv = [],
     shade = [],
