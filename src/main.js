@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 
-import { chapter, labels, links, names, number } from './content.js?v=11';
+import { chapter, labels, links, names, number } from './content.js?v=12';
 import { setSound, soundMode, cue } from './audio.js';
 const $ = (s) => document.querySelector(s),
   all = (s) => Array.from(document.querySelectorAll(s));
@@ -344,7 +344,7 @@ function updateHud() {
 function goPhase(value, angle) {
   const was = phase;
   phase = value;
-  take = 0;
+  take = value === 'intro' && location.hash === '#face' ? 1 : 0;
   playing = value === 'flight';
   replay = !!angle;
   if (value === 'intro' || value === 'aim' || value === 'set') {
@@ -424,7 +424,7 @@ function setStill(view) {
   const el = $('.standin');
   if (el.dataset.current !== view) {
     el.dataset.current = view;
-    el.style.backgroundImage = 'url("./assets/angles/' + view + '.webp?v=11")';
+    el.style.backgroundImage = view === 'face' ? '' : 'url("./assets/angles/' + view + '.webp?v=12")';
   }
 }
 function fallback() {
@@ -438,7 +438,7 @@ function fallback() {
   drawNow();
 }
 async function prepare() {
-  setStill(mode === 'film' ? 'back' : sceneOptions[section][lens]);
+  setStill(mode === 'film' ? (take ? 'face' : 'back') : sceneOptions[section][lens]);
   if (ready) {
     drawNow();
     return;
@@ -446,7 +446,7 @@ async function prepare() {
   if (pending) return;
   pending = (async () => {
     try {
-      const mod = await import('./match.js?v=11');
+      const mod = await import('./match.js?v=12');
       const test = document.createElement('canvas').getContext('webgl2');
       if (!test) return fallback();
       test.getExtension('WEBGL_lose_context')?.loseContext();
@@ -629,7 +629,7 @@ function route(next, index = 0, selected = 0) {
   cue('enter');
   prepare();
 }
-const paths = ['film', ...links];
+const paths = ['film', 'face', ...links];
 function navigate(target, selected = 0) {
   const url = location.pathname + location.search + (target ? '#' + target : '');
   if (mode === 'home' && target) history.pushState({ own: true, selected }, '', url);
@@ -639,7 +639,11 @@ function navigate(target, selected = 0) {
 function readRoute() {
   const key = location.hash.slice(1);
   if (paths.includes(key))
-    route(key === 'film' ? 'film' : 'folio', Math.max(0, links.indexOf(key)), history.state?.selected ?? 0);
+    route(
+      key === 'film' || key === 'face' ? 'film' : 'folio',
+      Math.max(0, links.indexOf(key)),
+      history.state?.selected ?? 0,
+    );
   else if (mode !== 'home') route('home');
 }
 const back = () => (history.state?.own ? history.back() : navigate(''));

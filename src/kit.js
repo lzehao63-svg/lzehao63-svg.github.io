@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { photo } from './head.js?v=11';
+import { photo } from './head.js?v=12';
 
 // Keep both projections in bind space. Skinning moves the folds and lettering
 // with the torso. The original neural colour fills the underarms and sides.
@@ -25,6 +25,20 @@ export async function matchKit() {
     s.fragmentShader =
       vary +
       'uniform sampler2D shirtFront,shirtBack;\n' +
+      `
+      float moisture(vec2 pos) {
+        vec2 cell=floor(pos);
+        vec3 random=fract(cell.xyx*vec3(.1031,.1030,.0973));
+        random+=dot(random,random.yzx+33.33);
+        random=fract((random.xxy+random.yxx)*random.zyx);
+        vec2 offset=(fract(pos)-.245-.51*random.xy)*vec2(1.1,.91);
+        return (1.-smoothstep(.0,.041,dot(offset,offset)))*smoothstep(.65,1.,random.z);
+      }
+      float roll(float distanceToSeam, float radius) {
+        float a=distanceToSeam/radius;
+        return 1./(1.+a*a);
+      }
+      ` +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -58,18 +72,39 @@ export async function matchKit() {
     }
     float armPhoto=smoothstep(.53,.78,arm)*smoothstep(1.064,1.11,y)*(1.-smoothstep(1.30,1.36,y))*smoothstep(.44,.83,skin);
     base=mix(base,frontTex.rgb,.44*smoothstep(.72,.98,frontTex.a)*smoothstep(.17,.49,frontTex.r)*armPhoto);
-    float sleeve=y-.55*ax;
-    if(arm>.75&&y>1.331&&ax>.188&&skin<.23) {
-      float piping=1.-smoothstep(.003,.0055,abs(sleeve-1.236));
-      base=mix(base,gold,piping);
+    // The cuff is a 20 mm ribbed surface. Keep a narrow, continuous
+    // seam above the forearm despite variance in the scan colour.
+    float sleeve=y-.55*ax-1.209;
+    float onArm=smoothstep(.48,.83,arm)*smoothstep(.159,.193,ax);
+    float cuff=onArm*smoothstep(-.002,.003,sleeve)*(1.-smoothstep(.044,.054,sleeve));
+    float piping=1.-smoothstep(.0031,.0047,abs(sleeve-.023));
+    float notch=1.-smoothstep(.0007,.0016,abs(sleeve-.037));
+    vec3 cuffCloth=ink*(.69+.11*sin(921.*p.x+1372.*p.z));
+    base=mix(base,mix(cuffCloth,gold,piping+.63*notch),cuff);
+    skin*=1.-cuff;
+    base*=1.-.65*onArm*smoothstep(-.036,.006,sleeve)*(1.-smoothstep(.006,.017,sleeve));
+    // Bound the knitted cuff to the sock, below the patella. Fade at both
+    // borders so the knee stays skin during the kick and follow-through.
+    float sock=1.-smoothstep(.449,.453,y);
+    if(y<.454) {
+      float cable=.077*cos(1200.*ax+733.*p.z);
+      float knitRing=.11*cos(1094.*y)*smoothstep(.403,.426,y);
+      float stripe=1.-smoothstep(.0033,.0052,abs(y-.433));
+      float trimLine=1.-smoothstep(.0008,.0018,abs(y-.422));
+      vec3 blackSock=ink*(.80+cable+knitRing);
+      base=mix(base,mix(blackSock,gold*(.79+cable),stripe+.70*trimLine),sock);
+      skin*=1.-sock;
     }
-    if(y<.515&&y>.26){
-       base=mix(ink*.76+base*.24,gold,1.-smoothstep(.003,.006,abs(y-.432)));
-    }
-    if(y<.21) {
-      float lace=smoothstep(.24,.49,arm);
-      float welt=1.-smoothstep(.003,.006,abs(y-.035));
-      base=mix(ink*.9,gold*.82,max(lace,welt));
+    if(y<.219) {
+      float lace=smoothstep(.25,.48,arm);
+      float welt=1.-smoothstep(.0018,.0045,abs(y-.035));
+      float ridge=smoothstep(.078,.18,-p.z);
+      float channel=roll(y-.064+.23*p.z,.0017)*smoothstep(.02,.088,-p.z);
+      float studs=1.-smoothstep(.015,.025,y);
+      float suede=.86+.21*sin(354.*p.x+67.*p.y)*ridge+.075*cos(572.*y);
+      vec3 cleat=mix(ink*suede,gold*.8,max(max(lace,welt),.63*channel));
+      cleat=mix(cleat,vec3(.07,.065,.054),studs);
+      base=mix(cleat,base,smoothstep(.162,.217,y));
     }
     float collar=length(vec2(p.x,(y-1.639)*.99))+.16*p.z;
     if(y>1.51&&ax<.14){
@@ -79,21 +114,51 @@ export async function matchKit() {
       base=mix(base,ink*.67,rib);
       base=mix(base,gold*.78,1.-smoothstep(.0013,.0027,abs(band)));
     }
-    float grainY=y+ax*.409;
-    if(ax>.080&&ax<.265&&y>1.47)base=mix(base,gold*.74,(1.-smoothstep(.001,.0024,abs(grainY-1.636)))*smoothstep(.080,.093,ax));
     if(skin>.3&&ax<.126&&y>1.565){
        float shadow=mix(.195,.48,smoothstep(.0,.095,ax)+smoothstep(-.065,.044,p.z));
        base*=min(1.,shadow+.41);
     }
-    float weave=sin(y*1750.)*sin(p.x*1860.+p.z*1417.);
-    vec2 cell=fract(p.xy*vec2(126.,139.))-.5;
-    vec2 seed=floor(p.xy*vec2(126.,139.));
-    float hash=fract(52.982*fract(dot(seed,vec2(.06711,.005837))));
-    float drop=(1.-smoothstep(.025,.119,length(cell+vec2(.26,-.3)*(hash-.5))))*smoothstep(.60,.93,hash);
-    base*=mix(vec3(.66,.77,.87)*(1.+weave*.13),vec3(.78,.65,.56),skin);
-    base=mix(base,base*vec3(.88,.94,1.04),1.-skin);
     float logo=max(backDetail*backPrint,detail*badge)*printZone;
-    base=mix(base,base*vec3(1.03,.83,.50),logo);
+    float cloth=(1.-skin)*smoothstep(.90,1.02,y)*(1.-smoothstep(1.553,1.604,y));
+    vec2 fp=vec2(ax+.16*p.z,y-.185*ax);
+    float fader=1.-smoothstep(.0012,.0034,max(length(dFdx(fp)),length(dFdy(fp))));
+    float weave=sin(fp.x*1570.)*cos(fp.y*1390.)*fader;
+    vec2 cell=fract((fp.x+fp.yx*vec2(1.,-2.))*28.);
+    float panel=step(.50,cell.x)*step(.50,cell.y)+(1.-step(.50,cell.x))*(1.-step(.50,cell.y));
+    float stripe=1.-smoothstep(.015,.047,abs(cell.x-.5));
+    float emboss=(panel*.65+stripe*.63)*fader;
+    float grain=(fract(52.982*fract(dot(floor(fp*1370.),vec2(.06711,.005837))))-.5)*fader;
+    float salt=moisture((p.xy+p.z*vec2(.42,.18))*133.);
+    float bead=moisture((p.xy+p.z*vec2(.22,.62))*258.);
+    float drop=min(1.,salt+bead*.53)*smoothstep(.15,.95,fader);
+    // Raglan cut from the neck to the undersleeve, on both sides.
+    float armhole=ax-.075-(1.58-y)*.53-.008*sin((1.59-y)*27.);
+    float reach=smoothstep(1.328,1.383,y)*(1.-smoothstep(1.545,1.578,y))*cloth;
+    float pipingLine=1.-smoothstep(.00045,.00165,abs(armhole-.0038));
+    float stitchLine=roll(armhole+.004,.0007)*(.5+.45*sin(y*980.));
+    float edge=roll(armhole,.0028);
+    float heave=reach*(edge+.42*stitchLine+.23*pipingLine);
+    // Layer small radiating folds over the scan's larger creases.
+    float side=smoothstep(.092,.190,ax);
+    float taper=roll(y-1.36,.133)*cloth;
+    float foldY=y-.445*ax+.022*sin(8.*ax+4.*p.z-4.*y);
+    float fold=sin(foldY*151.+2.1*sin(y*19.+ax*17.))*.74+sin(foldY*271.+sin(ax*55.))*.19;
+    fold*=side*taper;
+    float tuck=(y-1.07)+.052*sin(9.*ax-7.*p.z);
+    float waist=roll(y-1.098,.078)*cloth;
+    float sag=waist*(sin(tuck*178.)*.37+sin(tuck*99.)*.65);
+    float warmth=1.-abs(2.*logo-1.);
+    float height=cloth*((.000052*weave+.000048*grain)*fader+.000083*emboss+.00068*heave+.00134*fold+.00188*sag);
+    height+=.000285*drop+.00029*logo+.00033*cuff*piping+.000058*skin*grain*fader;
+    float foil=max(logo,cuff*piping);
+    float textile=.75+.29*emboss+.105*weave+.14*grain+.15*fold+.19*sag;
+    base*=mix(vec3(.54,.68,.80),vec3(.84,.68,.62),skin);
+    base=mix(base,base*textile+vec3(.0018,.0029,.0044)*emboss,(1.-foil)*cloth);
+    base*=1.-.52*heave;
+    base=mix(base,gold*(.95+.12*grain+.16*weave),pipingLine*reach*.75);
+    vec3 gild=gold*(.96+.22*grain+.062*sin(p.x*37.+y*26.)+.05*weave);
+    base=mix(base,gild,foil*.55);
+    base=mix(base,base*vec3(1.,.893,.56),foil);
     diffuseColor.rgb=base;
    `,
         )
@@ -101,7 +166,27 @@ export async function matchKit() {
           '#include <roughnessmap_fragment>',
           `
     #include <roughnessmap_fragment>
-    roughnessFactor=clamp(mix(.69,.59,skin)-.14*logo-.26*drop+.025*weave,.23,.9);
+    roughnessFactor=clamp(mix(.58,.53,skin)-.113*foil-.16*drop+.041*weave+.064*grain+.05*emboss,.23,.79);
+   `,
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `
+    #include <metalnessmap_fragment>
+    metalnessFactor=.16*foil;
+   `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+    #include <normal_fragment_maps>
+    // World-scale surface gradients, following Three.js bumpmap_pars_fragment.
+    vec3 ds=dFdx(-vViewPosition),dt=dFdy(-vViewPosition);
+    vec3 uGrad=cross(dt,normal),vGrad=cross(normal,ds);
+    float jac=dot(ds,uGrad);
+    vec3 grad=(uGrad*dFdx(height)+vGrad*dFdy(height))*sign(jac);
+    float filterWidth=1.-smoothstep(.0031,.008,max(length(ds),length(dt)));
+    normal=normalize(normal-filterWidth*grad/max(1.e-9,abs(jac)));
    `,
         )
         .replace(
@@ -109,9 +194,15 @@ export async function matchKit() {
           `
     outgoingLight*=1.-.25*smoothstep(1.54,1.64,y)*(1.-smoothstep(.038,.085,ax));
     float graz=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-    float edge=smoothstep(1.24,1.58,y);
-    outgoingLight+=graz*vec3(1.,.79,.52)*(.09+edge*.39)*(.57+.42*normal.x);
-    outgoingLight+=vec3(.036,.046,.050)*drop*(.36+edge+skin);
+    float edgeTop=smoothstep(1.24,1.58,y);
+    outgoingLight*=1.-cloth*(1.-foil)*.24;
+    outgoingLight+=graz*vec3(1.,.78,.53)*(.11+edgeTop*.48)*(.58+.42*normal.x);
+    outgoingLight+=vec3(.39,.62,.91)*graz*(.19+.16*skin)*(.56-.42*normal.x);
+    outgoingLight+=vec3(.064,.069,.074)*drop*(.24+edgeTop+.72*skin);
+    // Fill from the opposing light banks, masked to the darker folds.
+    float shade=1.-smoothstep(.011,.075,outgoingLight.g);
+    outgoingLight+=base*vec3(.19,.24,.29)*cloth*shade*(1.-foil);
+    outgoingLight+=gild*(foil*(.122+.076*(1.-smoothstep(.043,.21,outgoingLight.g)))+.034*warmth);
     #include <opaque_fragment>
    `,
         );

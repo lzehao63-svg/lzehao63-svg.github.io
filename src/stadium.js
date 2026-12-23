@@ -105,13 +105,23 @@ function pitch(root, rng, mobile) {
         float pass=min(end.y,16.5)/5.5+max(end.y-16.5,0.)/6.;
         pass=mix(pass,18.-pass,step(34.5,P.y));
         float band=sin(pass*3.141593+.017*variation.r+.006*blades.g);
-        float stripe=smoothstep(-.043,.043,band)-.5;
+        float stripe=smoothstep(-.095,.095,band)-.5;
         float wear=grain.r*.41+grain.g*.29+tufts.r*.19+blades.r*.108+variation.r*.052+broad*.05;
         float trim=.009*cos(2.0944*P.y)+.011*sin(P.x*.39+blades.g*.2);
-        float lampFalloff=.989-.104*pow(q.x/39.,2.)-.024*cos((P.y+12.)*.12);
-        vec3 grass=vec3(.238,.461,.234)+vec3(.077,.086,.026)*stripe;
-        grass+=vec3(.054,.031,-.058)*(variation.b*.54+tufts.b*.53+blades.b*.83);
-        grass*=lampFalloff+wear+trim;
+        // Overlapping banks aimed at the two penalty areas; the verge
+        // falls into cool shadow beneath the canopy.
+        vec2 bank=(P-vec2(0.,34.5))*vec2(.070,.10);
+        float falloff=1.-.21*smoothstep(22.,39.,q.x)-.22*smoothstep(47.,56.,q.y);
+        float pool=.94+.075*cos(bank.x+.12*sin(bank.y))+.062*cos(2.*bank.y+.67);
+        float lampFalloff=falloff*pool;
+        vec3 eye=normalize(local-cameraPosition);
+        float sheen=pow(1.-abs(eye.y),3.);
+        vec3 grass=vec3(.183,.431,.209)+vec3(.055,.069,.030)*stripe*(1.-.39*sheen);
+        grass+=.021*vec3(1.,.84,.12)*cos(P.y*.53+P.x*.29+3.*broad);
+        grass+=vec3(.053,.026,-.042)*(variation.b*.54+tufts.b*.53+blades.b*.83);
+        grass*=lampFalloff+wear*.76+trim;
+        float roll=.012*sin(5.93*P.y+.7*variation.r+.45*blades.g);
+        grass+=roll*vec3(.94,1.,.64)*(1.-smoothstep(7.,27.,dist));
 
         // Goalkeepers' turning area and fixed penalty spots wear faster.
         float goalWear=1.-smoothstep(.26,1.,length((end-vec2(0.,1.16))*vec2(.24,.41)));
@@ -119,10 +129,17 @@ function pitch(root, rng, mobile) {
         float chips=smoothstep(.13,.40,blades.g*.61+tufts.b*.51+variation.r*.26+.095*worn);
         grass=mix(grass,vec3(.49,.42,.26)+wear*.36,worn*(.17+.72*chips));
         grass+=vec3(.026,.044,.033)*smoothstep(.32,.48,blades.r+tufts.g*.39+grain.g*.25);
-        vec3 eye=normalize(local-cameraPosition);
-        float glint=pow(.1+.9*abs(eye.z),6.)*max(0.,1.-abs(eye.y)*1.7);
-        grass+=vec3(.123,.132,.168)*(.11+.48*glint)*(.67+grain.g)*smoothstep(.3,7.,dist);
-        grass+=vec3(.37,.4,.24)*smoothstep(.45,.5,grain.r)*smoothstep(.065,.38,grain.g);
+        // Anisotropic moisture reflections track the viewing direction.
+        // Fine grain rolls off naturally into mip levels on the high camera.
+        vec2 bearing=abs(normalize(eye.xz+vec2(.0001)));
+        float spec=max(pow(dot(bearing,vec2(.371,.928)),24.),pow(dot(bearing,vec2(.894,.447)),28.));
+        // Slight variations in the pile break up the hard mowing boundaries.
+        float damp=clamp(.62+.31*variation.r+.48*tufts.r+.34*blades.g,.13,1.);
+        vec3 tips=texture2D(turf,P*vec2(.40,.13)+.27*grain.rg*.01).rgb-.5;
+        float glint=smoothstep(.335,.56,grain.r+tips.g*.55+tufts.r*.34);
+        grass+=vec3(.135,.169,.22)*(.14+.86*spec)*damp*sheen;
+        grass+=vec3(.18,.21,.20)*glint*(.38+.62*spec);
+        grass+=vec3(.019,.032,.051)*smoothstep(9.,42.,dist)*falloff;
         grass*=1.-.52*pitchEdge;
 
         // 105 x 68 m. Each area starts on the goal line, with widths
@@ -136,7 +153,7 @@ function pitch(root, rng, mobile) {
         float aa=max(.004,fwidth(spot)*.55);
         mark=max(mark,1.-smoothstep(.112-aa,.112+aa,spot));
         mark=max(mark,stroke(length(q-vec2(34.,52.5))-1.)*step(bounds,0.));
-        grass=mix(grass,vec3(.965,.975,.938)*(.94+wear*.35),mark);
+        grass=mix(grass,vec3(.931,.959,.925)*(.94+wear*.42)*(.72+.28*lampFalloff),mark);
         vec2 f=vec2(q.x-3.72,end.y);
         grass*=1.-.61*exp(-dot(f,f)*6.);
         grass*=1.-.32*exp(-abs(f.x)*18.)*(1.-smoothstep(0.,.25,end.y))*smoothstep(-2.2,-1.95,end.y);
@@ -144,7 +161,7 @@ function pitch(root, rng, mobile) {
         grass*=1.-.22*(1.-smoothstep(-1.75,.12,end.y))*(1.-smoothstep(3.5,4.4,q.x));
         grass*=1.-.14*exp(-pow(abs(end.y-1.62)/.15,2.))*(1.-smoothstep(3.4,4.,q.x));
         grass*=1.-.23*exp(-pow(abs(f.x+.46*end.y)/.10,2.))*step(0.,end.y)*(1.-smoothstep(1.32,1.76,end.y));
-        vec3 rgb=mix(grass,vec3(.275,.375,.439),smoothstep(18.,125.,dist)*.22);
+        vec3 rgb=mix(grass,vec3(.23,.345,.41),smoothstep(8.,93.,dist)*.37);
         float alpha=1.;
         ${out}
       }`,
@@ -157,18 +174,23 @@ function pitch(root, rng, mobile) {
   // Sparse individual blades at the touch point projecting above the turf.
   const blades = [],
     shades = [];
-  for (let i = 0; i < (mobile ? 4800 : 14500); i++) {
+  const tuftCount = mobile ? 5300 : 17200;
+  for (let i = 0; i < tuftCount; i++) {
     const a = rng() * TAU,
       r = Math.pow(rng(), 0.72) * 2.8,
       x = Math.cos(a) * r,
       z = Math.sin(a) * r + 0.44;
-    const h = 0.007 + rng() * 0.023,
+    const h = 0.005 + rng() * 0.017,
       w = 0.001 + rng() * 0.003;
-    blades.push(x - w, 0, z, x + w, 0, z, x + (rng() - 0.5) * h, h, z + h * 0.4);
-    const c = new THREE.Color().setRGB(0.05, 0.17, 0.026).multiplyScalar(0.73 + rng() * 0.72);
+    const tilt = (rng() - 0.5) * 1.25;
+    blades.push(x - w, 0, z, x + w, 0, z, x + tilt * h, h, z + h * (0.16 + 0.38 * Math.sin(i)));
+    const c = new THREE.Color().setRGB(0.038, 0.123, 0.047).multiplyScalar(0.84 + rng() * 0.66);
     c.toArray(shades, shades.length);
     c.toArray(shades, shades.length);
-    c.multiplyScalar(rng() < 0.12 ? 2.5 : 1.38).toArray(shades, shades.length);
+    const wet = rng();
+    c.multiplyScalar(1.18 + wet * 0.81);
+    if (wet > 0.936) c.addScalar((wet - 0.936) * 6);
+    c.toArray(shades, shades.length);
   }
   const detail = add(root, geo(blades, null, null, shades), unlit({ vertexColors: true }), 'Grass blades');
   const count = blades.length / 9;
@@ -452,7 +474,10 @@ function stands(root, rng, mobile, time, pulse) {
           k = j * (n + 1) + i;
         const p = rim(t, r, h + wave * Math.sin(2 * t) ** 2);
         p.toArray(a, k * 3);
-        color.toArray(colors, k * 3);
+        // Local luminance falls off between the stair portals and tiers.
+        const seat = name === 'Lower tier' || name === 'Upper tier';
+        const factor = seat ? 0.78 + 0.21 * Math.cos(11 * t) + 0.14 * Math.cos(27 * t + 1.4) : 1;
+        colors.push(color.r * factor, color.g * factor, color.b * factor);
         uv.push((wrap * i) / n, v);
         if (j && i < n) idx.push(k, k + 1, k - n - 1, k + 1, k - n, k - n - 1);
       }
@@ -631,8 +656,8 @@ function stands(root, rng, mobile, time, pulse) {
   strip(
     'Lower tier',
     [
-      [0, 0.24, 0x9bacc1, 0],
-      [14, 10.2, 0x99a7ba, 1],
+      [0, 0.24, 0x95adc2, 0],
+      [14, 10.2, 0x8298be, 1],
     ],
     6,
     crowdMap,
@@ -640,8 +665,8 @@ function stands(root, rng, mobile, time, pulse) {
   strip(
     'Upper tier',
     [
-      [13.7, 12.2, 0x8194ac, 0],
-      [33, 25.8, 0x8394a8, 1, 4],
+      [13.7, 12.2, 0x93abc3, 0],
+      [33, 25.8, 0x627690, 1, 4],
     ],
     8,
     crowdMap,
@@ -687,7 +712,10 @@ function stands(root, rng, mobile, time, pulse) {
         float lift=hit*(.12+.12*variant.z)+.024*wave;
         p.x += position.x * .73 + wave*.033*uv.y;
         p.y += (uv.y*1.42-.06)*variant.z+lift*uv.y;
-        shade=(.434 + .045*wave + .105*hit) * (1.-smoothstep(30.,95.,-p.z)*.24);
+        float accent=.35+.65*pow(.5+.5*cos(.39*seat.x+.28*seat.z),2.);
+        float shaft=.8+.27*sin(seat.x*.75+seat.z*.34+seat.y*.61);
+        float rowFade=1.-.47*smoothstep(2.2,5.1,seat.y);
+        shade=(.34 + .027*wave + .105*hit + .106*accent) * shaft * rowFade * (1.-smoothstep(30.,95.,-p.z)*.26);
         tex=(vec2(mod(variant.x,16.),7.-floor(variant.x/16.))+.025+.95*uv)/vec2(16.,8.);
         gl_Position=projectionMatrix*p;
       }`,
@@ -696,9 +724,9 @@ function stands(root, rng, mobile, time, pulse) {
       varying float shade;
       uniform sampler2D atlas;
       void main() {
-        vec4 s=texture2D(atlas,tex,1.92);
-        if(s.a<.4)discard;
-        gl_FragColor=vec4(s.rgb*shade*shade+vec3(.002,.003,.005),1.);
+        vec4 s=texture2D(atlas,tex,1.63);
+        if(s.a<.42)discard;
+        gl_FragColor=vec4(s.rgb*shade*shade+vec3(.003,.008,.015),1.);
         #include <colorspace_fragment>
       }`,
     }),
@@ -717,7 +745,7 @@ function stands(root, rng, mobile, time, pulse) {
     [
       [-0.9, 0.01, 0x121c28, 0],
       [-0.9, 0.91, 0x273a54, 1],
-      [-0.9, 0.98, 0x63748a, 1],
+      [-0.9, 0.98, 0x45556a, 1],
       [-0.7, 0.99, 0x425063, 1],
     ],
     1,
@@ -797,8 +825,8 @@ function stands(root, rng, mobile, time, pulse) {
     for (let i = 0; i < 3; i++) {
       const x = i * 512;
       const b = c.createLinearGradient(0, 0, 0, h);
-      b.addColorStop(0, i === 1 ? '#1369bf' : '#09335e');
-      b.addColorStop(1, i === 1 ? '#09499c' : '#061734');
+      b.addColorStop(0, i === 1 ? '#1668a4' : '#0d3152');
+      b.addColorStop(1, i === 1 ? '#093c65' : '#091d32');
       c.fillStyle = b;
       c.fillRect(x, 0, 512, h);
       c.fillStyle = i === 1 ? '#acdaf9' : '#ffc95c';
@@ -819,8 +847,8 @@ function stands(root, rng, mobile, time, pulse) {
   strip(
     'Pitch boards',
     [
-      [-3.8, 0, 0xceddec, 0],
-      [-3.7, 0.99, 0xf1fcff, 1],
+      [-3.8, 0, 0xb7cde1, 0],
+      [-3.7, 0.99, 0xc6deff, 1],
       [-3.5, 0.99, 0x434e68, 1],
     ],
     18,
@@ -879,6 +907,53 @@ function stands(root, rng, mobile, time, pulse) {
     lamps,
   );
 
+  // A shallow volume of floodlit rain between the stands and the boards.
+  // Occupying actual world space keeps the light behind players and posts.
+  const mist = canvasMap(2048, 384, (c, w, h) => {
+    const soft = (x, y, rx, ry, colour) => {
+      c.save();
+      c.translate(x, y);
+      c.scale(rx, ry);
+      const fill = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      fill.addColorStop(0, colour);
+      fill.addColorStop(1, 'rgba(63,99,123,0)');
+      c.fillStyle = fill;
+      c.fillRect(-1, -1, 2, 2);
+      c.restore();
+    };
+    const fade = c.createLinearGradient(0, 0, 0, h);
+    fade.addColorStop(0, 'rgba(78,117,157,0)');
+    fade.addColorStop(0.36, 'rgba(66,102,135,.10)');
+    fade.addColorStop(0.89, 'rgba(65,104,138,.16)');
+    fade.addColorStop(1, 'rgba(64,91,113,0)');
+    c.fillStyle = fade;
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 20; i++) {
+      const x = 90 + (w - 180) * rng(),
+        y = 40 + 245 * rng();
+      soft(x, y, 105 + 105 * rng(), 95 + 90 * rng(), 'rgba(79,120,153,.078)');
+    }
+    // Sparse warm lamps at the lower crossing, below the dark upper shelf.
+    for (let i = 0; i < 42; i++) {
+      const x = 24 + (w - 48) * rng(),
+        y = 190 + 134 * rng();
+      soft(x, y, 19, 9, 'rgba(227,162,82,.075)');
+      soft(x, y, 5, 3, 'rgba(248,198,127,.17)');
+    }
+  });
+  mist.wrapT = THREE.ClampToEdgeWrapping;
+  strip(
+    'Light spill',
+    [
+      [-2.2, 1, 0xffffff, 0],
+      [-2.2, 17, 0xffffff, 1],
+    ],
+    4,
+    mist,
+    additive,
+  );
+
   // Tiny independent camera flashes with soft circles of confusion.
   const pos = [],
     colors = [],
@@ -893,7 +968,7 @@ function stands(root, rng, mobile, time, pulse) {
     const intensity = rng();
     pos.push(v.x, v.y, v.z);
     colors.push(...(rng() < 0.53 ? [0.99, 0.7, 0.4] : [0.65, 0.8, 0.95]));
-    attr.push(rng() * TAU, 1.32 + Math.pow(intensity, 3) * 4.1, 0.3 + 0.7 * rng());
+    attr.push(rng() * TAU, 0.77 + Math.pow(intensity, 4) * 3.06, 0.3 + 0.7 * rng());
   }
   const g = geo(pos, null, null, colors);
   g.setAttribute('params', new THREE.Float32BufferAttribute(attr, 3));
@@ -911,10 +986,10 @@ function stands(root, rng, mobile, time, pulse) {
       void main(){
         vec4 mv=modelViewMatrix*vec4(position,1.);
         float flicker=sin(params.x * 51. + t*(params.z*1.3+1.));
-        float snap=pow(max(0.,flicker),240.)*step(.84,params.z);
-        float energy=.62+.31*flicker+snap+hit*.23;
-        col=color*params.z*energy+snap*.9;
-        gl_PointSize=clamp((params.y+snap*12.)*49./(-mv.z),1.1,19.);
+        float snap=pow(max(0.,flicker),440.)*step(.91,params.z);
+        float energy=.66+.20*flicker+snap*.43+hit*.20;
+        col=color*params.z*energy+snap*.52;
+        gl_PointSize=clamp((params.y+snap*3.3)*49./(-mv.z),1.1,6.2);
         gl_Position=projectionMatrix*mv;
       }`,
       fragmentShader: `
@@ -923,7 +998,7 @@ function stands(root, rng, mobile, time, pulse) {
         vec2 p=gl_PointCoord*2.-1.;
         float r=dot(p,p);
         float alpha=(exp(-r*5.)*.47+(1.-smoothstep(.32,1.,r))*.43);
-        vec3 rgb=col;
+        vec3 rgb=min(col,vec3(1.));
         ${out}
       }`,
     }),
@@ -971,18 +1046,18 @@ function floods(root, rng) {
       [0.5, ice + '.18)'],
       [1, ice + '0)'],
     ]);
-    halo(0.62, 0.45, [
+    halo(0.53, 0.41, [
       [0, white + '.62)'],
       [0.17, white + '.51)'],
       [0.4, white + '.26)'],
       [1, ice + '0)'],
     ]);
-    halo(0.97, 0.028, [
+    halo(0.97, 0.017, [
       [0, white + '.75)'],
       [0.25, white + '.38)'],
       [1, ice + '0)'],
     ]);
-    halo(0.055, 0.6, [
+    halo(0.041, 0.48, [
       [0, white + '.50)'],
       [0.65, ice + '.09)'],
       [1, ice + '0)'],
@@ -1002,11 +1077,11 @@ function floods(root, rng) {
       const p = rim(a + flip * Math.PI, 8.2, 17.7 + 3 * Math.sin(2 * a) ** 2);
       m.position.copy(p);
       m.lookAt(0, 1, flip ? 61 : 8);
-      m.scale.set(4.68, 1.78, 1);
+      m.scale.set(4.95, 1.66, 1);
       m.updateMatrix();
       fixture.setMatrixAt(k, m.matrix);
-      m.translateZ(0.12);
-      m.scale.set(35, 23.33, 1);
+      m.translateZ(5.8);
+      m.scale.set(37, 26, 1);
       m.updateMatrix();
       haze.setMatrixAt(k, m.matrix);
       k++;

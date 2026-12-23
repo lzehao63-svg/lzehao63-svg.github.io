@@ -1,6 +1,6 @@
 # LEEZY 10 · 李泽昊
 
-[个人主场](https://lzehao63-svg.github.io/) · [主罚任意球](https://lzehao63-svg.github.io/#film) · [项目高光](https://lzehao63-svg.github.io/#projects)
+[个人主场](https://lzehao63-svg.github.io/) · [球员特写](https://lzehao63-svg.github.io/#face) · [主罚任意球](https://lzehao63-svg.github.io/#film) · [项目高光](https://lzehao63-svg.github.io/#projects)
 
 ![LEEZY 10 主场](assets/cover.webp)
 
@@ -29,7 +29,7 @@
 - [CMU Graphics Lab Motion Capture Database](https://github.com/una-dinosauria/cmu-mocap/tree/master/data/010) 的 10_06 和 10_03 组合为主罚动作。Bruce Hahne 转为 BVH，[使用说明](https://github.com/una-dinosauria/cmu-mocap/blob/master/READMEFIRST.txt#L170-L184)。本站使用经过重定向和触地修正的关节数据。
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - 使用 Tripo AI 与 Stability AI 的 [TripoSR](https://github.com/VAST-AI-Research/TripoSR) 和[公开权重](https://huggingface.co/stabilityai/TripoSR)在本地分别重建身体与头部。上游项目采用 [MIT 许可](licenses/triposr.txt)。
-- `assets/athlete.glb` 为绑定后的身体。运行时单独载入 `assets/portrait.bin`，在头部关节上装配脸、后脑与发束。身体和头部的正反面纹理由 WebGL 在模型空间合成。号码、布料、雨水和皮肤的效果均依赖网页着色器。
+- `assets/athlete.glb` 为绑定后的身体。运行时单独载入 `assets/portrait12.bin`，在头部关节上装配脸、后脑与发束。重新调整了面宽、眼距和下颌比例，眼睑用贴合面部网格的形态键控制。眨眼和视线由程序驱动。身体和头部的正反面纹理由 WebGL 在模型空间合成。号码、布料、雨水和皮肤的效果均依赖网页着色器。
 - 封面和建模参考采用 AI 辅助创作，角色为个人形象的艺术化近似。原始照片未包含在仓库中。
 
 ## 开源组件

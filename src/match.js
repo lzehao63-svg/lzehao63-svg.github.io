@@ -1,15 +1,15 @@
 import * as T from 'three';
-import { createStadium } from './stadium.js?v=11';
-import { createBall } from './ball.js?v=11';
+import { createStadium } from './stadium.js?v=12';
+import { createBall } from './ball.js?v=12';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const mix = (a, b, v) => a + (b - a) * v;
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const V = (...args) => new T.Vector3(...args);
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
-import { createPlayer } from './player.js?v=11';
-import { matchKit, crewNeck } from './kit.js?v=11';
-import { customHead } from './head.js?v=11';
+import { createPlayer } from './player.js?v=12';
+import { matchKit, crewNeck } from './kit.js?v=12';
+import { customHead } from './head.js?v=12';
 import { sampleStrike, loadMotion } from './motion.js';
 const { PI, cos, sin } = Math;
 function shadow(scaleX, scaleZ, alpha) {
@@ -275,12 +275,69 @@ function blurredBackground(renderer, scene, player, ball) {
   const copy = new T.Scene(),
     orth = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const material = new T.ShaderMaterial({
-    uniforms: { background: { value: target.texture }, stepUV: { value: new T.Vector2() } },
+    uniforms: {
+      background: { value: target.texture },
+      stepUV: { value: new T.Vector2() },
+      film: { value: new T.Vector2() },
+      orient: { value: new T.Matrix3() },
+    },
     depthTest: false,
     depthWrite: false,
     vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader:
-      'uniform sampler2D background; uniform vec2 stepUV; varying vec2 v; void main(){vec3 sum=vec3(0.);float weight=0.;for(int i=0;i<10;i++){float a=float(i)*2.3999;vec3 c=texture2D(background,v+vec2(sin(a),cos(a))*sqrt(float(i))*stepUV).rgb;float w=1.+1.2*max(c.r,c.b);sum+=c*w;weight+=w;}vec3 bg=sum/weight;bg*=.54+.46*smoothstep(.63,1.,v.y);bg=mix(bg,vec3(dot(bg,vec3(.26,.59,.15))),.25);gl_FragColor=vec4(bg*vec3(.38,.43,.45)+vec3(.002,.004,.007),1.);\n#include <colorspace_fragment>\n}',
+    fragmentShader: `
+        uniform sampler2D background;
+        uniform vec2 stepUV,film;
+        uniform mat3 orient;
+        varying vec2 v;
+        vec3 rand3(vec2 p){
+          vec3 c=fract(p.xyx*vec3(.1031,.1030,.0973));
+          c+=dot(c,c.yzx+31.32);
+          return fract((c.xxy+c.yzz)*c.zyx);
+        }
+        // Defocused phone lights and openings on the far stands. Anchor them to
+        // the world ray so they track the continuous focal length and pan.
+        vec3 standLights(vec2 polar,float freq,float fraction,float size) {
+          vec2 grid=polar*freq;
+          vec3 h=rand3(floor(grid));
+          vec2 delta=(fract(grid)-.5)-.55*(h.xy-.5);
+          float radius=size*(.43+.57*h.x);
+          float r=length(delta)/radius;
+          float disk=1.-smoothstep(.64,1.16,r);
+          float intensity=smoothstep(1.-fraction,1.,h.z);
+          float halo=exp(-1.51*r*r);
+          vec3 tint=mix(vec3(.91,.50,.17),vec3(.52,.76,1.),smoothstep(.37,.55,h.y));
+          return tint*intensity*(.64*disk+.36*halo);
+        }
+        void main(){
+          vec3 sum=vec3(0.);
+          float weight=0.;
+          for(int i=0;i<13;i++){
+            float a=float(i)*2.39996;
+            vec2 tap=vec2(sin(a),cos(a))*sqrt(float(i))*stepUV;
+            vec3 c=texture2D(background,v+tap).rgb;
+            float w=1.+2.2*max(c.r,c.b);
+            sum+=c*w;weight+=w;
+          }
+          vec3 bg=sum/weight;
+          vec3 ray=normalize(orient*vec3((2.*v-1.)*film,-1.));
+          vec2 polar=vec2(atan(ray.x,abs(ray.z)),ray.y);
+          float stands=smoothstep(-.022,.018,polar.y)*(1.-smoothstep(.135,.197,polar.y));
+          float boxes=exp(-pow(abs(polar.y-.087)*33.,2.));
+          vec3 windows=standLights(polar,69.,.36,.177)*.15;
+          windows+=standLights(polar+8.74,32.,.48,.146)*(.045+.28*boxes);
+          windows+=standLights(polar+.48,128.,.27,.26)*.034;
+          float lamp=smoothstep(.074,.57,max(bg.g,bg.r));
+          float fade=.56+.44*smoothstep(.50,1.,v.y);
+          bg=mix(bg,vec3(dot(bg,vec3(.26,.59,.15))),.2);
+          bg*=mix(vec3(.29,.375,.45),vec3(.88,.97,1.),lamp)*fade;
+          bg+=windows*stands;
+          vec2 uv=(v-.5)*vec2(film.x/film.y,1.);
+          float mist=exp(-dot(uv-vec2(-.36,.56),uv-vec2(-.36,.56))*5.4);
+          float spill=exp(-dot(uv-vec2(.61,.42),uv-vec2(.61,.42))*4.8);
+          bg+=mist*vec3(.072,.048,.032)+spill*vec3(.025,.045,.072);
+          gl_FragColor=vec4(bg+vec3(.001,.002,.004),1.);
+          #include <colorspace_fragment>
+        }`,
   });
   copy.add(new T.Mesh(new T.PlaneGeometry(2, 2), material));
   return (camera, aspect, close) => {
@@ -291,8 +348,12 @@ function blurredBackground(renderer, scene, player, ball) {
     const w = Math.max(110, Math.round(226 * aspect));
     if (w !== target.width) {
       target.setSize(w, 226);
-      material.uniforms.stepUV.value.set(0.8 / w, 0.8 / 226);
+      material.uniforms.stepUV.value.set(1.16 / w, 1.16 / 226);
     }
+    camera.updateMatrixWorld();
+    const halfY = Math.tan((camera.fov * PI) / 360);
+    material.uniforms.film.value.set(halfY * aspect, halfY);
+    material.uniforms.orient.value.setFromMatrix4(camera.matrixWorld);
     const bg = scene.background;
     const hidden = [];
     player.root.visible = false;
@@ -374,7 +435,7 @@ export async function initMatch(container) {
       info = gl.getExtension('WEBGL_debug_renderer_info');
     const cpu = info && /SwiftShader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.35, Math.sqrt((cpu ? 510000 : 1840000) / (W * H))),
+      Math.min(devicePixelRatio || 1, mobile ? 1.85 : 1.55, Math.sqrt((cpu ? 920000 : 2660000) / (W * H))),
     );
     renderer.setSize(W, H, false);
   }
@@ -387,12 +448,17 @@ export async function initMatch(container) {
     if (waiting) {
       player.head.quaternion.slerp(
         new T.Quaternion().setFromEuler(
-          new T.Euler(-0.056 + 0.043 * sin(wall * 1.3), -0.28 + 0.074 * sin(wall * 0.92), 0.03, 'YXZ'),
+          new T.Euler(
+            -0.145 + 0.031 * sin(wall * 1.46) - 0.037 * sin(wall * 0.8),
+            -0.291 + 0.11 * sin(wall * 0.81) - 0.045 * cos(wall * 0.57),
+            0.008 + 0.021 * sin(wall * 0.56),
+            'YXZ',
+          ),
         ),
         smooth((-t - 1.6) / 0.6) * 0.88,
       );
     }
-    face.userData.alignCollar(player.bones.neck);
+    face.userData.alignCollar(player.bones.neck, wall, view);
     const root = b.hips,
       head = b.head;
     base.position.set(root.x, 0.008, root.z);
@@ -441,17 +507,20 @@ export async function initMatch(container) {
       close = false;
     const z = 1 - progress;
     if (view === 'face') {
-      pos.copy(head).add(V(0.393 + 0.87 * sweep + 0.77 * z, -0.167 + 0.12 * z, -1.93 - 0.38 * z));
+      pos
+        .copy(head)
+        .add(V(0.169 + 0.82 * sweep + 0.72 * z, -0.152 + 0.04 * z - 0.086 * narrow, -1.9 - 0.36 * z));
       aim.copy(head);
-      aim.y -= 0.057;
-      lens = 14.4 + narrow * 7.9;
+      aim.y -= 0.019 + 0.022 * narrow;
+      aim.x += 0.017 - 0.014 * narrow;
+      lens = 11.4 + narrow * 5.25;
       close = true;
     } else if (view === 'back') {
-      pos.copy(root).add(V(-0.248 + 0.9 * sweep - z * 0.85, 0.169 + z * 0.31, 2.03 + 0.92 * z));
+      pos.copy(root).add(V(-0.49 + 0.69 * sweep - z * 0.57, 0.155 + z * 0.27, 1.97 + 0.76 * z));
       aim.copy(root);
-      aim.y = 1.514;
+      aim.y = 1.543;
       aim.x += 0.018 * pan;
-      lens = 23.6 + narrow * 13.8;
+      lens = 22.3 + narrow * 13.4;
       close = true;
     } else if (view === 'wide') {
       const track = smooth((t + 0.31) / 1.35);
@@ -507,23 +576,31 @@ export async function initMatch(container) {
       lens = 31 + narrow * 35 - w * 13;
       pos.x += w * 4.05;
     }
+    // A bank of cool stadium lamps, a warmer key and an edge light from the tunnel.
+    const portrait = view === 'face';
     if (close) {
-      // A cool floodlight key and a slightly amber shoulder edge for the two close cameras.
-      rim.intensity = view === 'face' ? 1.35 : 4.52;
-      key.intensity = view === 'face' ? 1.83 : 1.09;
-      edge.intensity = view === 'back' ? 1.41 : 4.7;
+      ambient.intensity = portrait ? 0.59 : 1.29;
+      ambient.color.setHex(0xc9ddff);
+      ambient.groundColor.setHex(0x8a7166);
+      key.position.set(4.0, 4.7, portrait ? -3.5 : 4.0);
+      key.color.setHex(0xffebd7);
+      key.intensity = portrait ? 2.21 : 2.58;
+      rim.position.set(-4.3, 2.65, portrait ? 0.89 : -4.7);
+      rim.color.setHex(0xb2dcff);
+      rim.intensity = portrait ? 4.29 : 4.52;
+      edge.position.set(2.2, 3.1, portrait ? 4.8 : -3.7);
+      edge.color.setHex(0xffddaa);
+      edge.intensity = portrait ? 4.77 : 3.92;
     } else {
+      ambient.color.setHex(0xe1f1ff);
+      ambient.groundColor.setHex(0x827363);
+      ambient.intensity = 1.27;
       rim.intensity = 3.15;
       key.intensity = 2.32;
       edge.intensity = 2.66;
-    }
-    ambient.intensity = close ? 0.88 : 1.27;
-    rim.color.setHex(close ? 0xfff2e0 : 0xddefff);
-    if (close) {
-      key.position.set(5, 4, view === 'face' ? -1.4 : 2);
-      rim.position.set(-3, 4, -5);
-      edge.position.set(-4, 3, 5);
-    } else {
+      key.color.setHex(0xffe3c5);
+      rim.color.setHex(0xddefff);
+      edge.color.setHex(0xffeedb);
       key.position.set(5, 6, 1);
       rim.position.set(-2, 3, -4);
       edge.position.set(-5, 2, 3);
