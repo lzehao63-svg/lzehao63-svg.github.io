@@ -16,7 +16,7 @@
 | --- | --- |
 | `src/main.js` | 交互状态、转播图形、射门、回放和页面导航 |
 | `src/match.js` | 多机位、落点、门将、人墙和球路模拟 |
-| `src/player.js`、`src/head.js`、`src/motion.js` | 球衣、骨骼、头部细节和动捕重定向 |
+| `src/player.js`、`src/kit.js`、`src/head.js`、`src/motion.js` | 球衣、骨骼、头部细节和动捕重定向 |
 | `src/ball.js`、`src/stadium.js` | 比赛用球、草皮、看台和球网形变 |
 | `src/content.js` | 中英文档案、项目和技能 |
 | `src/audio.js` | Web Audio 球场合成音效，默认静音 |
@@ -25,11 +25,12 @@
 
 ## 模型与动捕
 
-- [Mint · Footballer Character](https://mint.gg/free-3d-models/footballer-character) 以 CC0 1.0 发布。改造了姿态、骨骼权重、队服、号码和头部。
+- [Mint · Footballer Character](https://mint.gg/free-3d-models/footballer-character) 以 CC0 1.0 发布。用于场上其他球员，以及主罚球员的球鞋和脚踝下段。
 - [CMU Graphics Lab Motion Capture Database](https://github.com/una-dinosauria/cmu-mocap/tree/master/data/010) 的 10_06 和 10_03 组合为主罚动作。Bruce Hahne 转为 BVH，[使用说明](https://github.com/una-dinosauria/cmu-mocap/blob/master/READMEFIRST.txt#L170-L184)。本站使用经过重定向和触地修正的关节数据。
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
-- 头部沿用 [MediaPipe 标准网格拓扑](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj)，按个人参考图重新拟合了三维坐标和 UV，增加后脑、耳朵与头发。[Apache 2.0 许可](licenses/mediapipe.txt)。
-- 封面和面部贴图采用 AI 辅助创作。角色为个人形象的艺术化近似。原始照片未包含在仓库中。
+- 使用 Tripo AI 与 Stability AI 的 [TripoSR](https://github.com/VAST-AI-Research/TripoSR) 和[公开权重](https://huggingface.co/stabilityai/TripoSR)在本地分别重建身体与头部。上游项目采用 [MIT 许可](licenses/triposr.txt)。
+- `assets/athlete.glb` 为绑定后的身体。运行时单独载入 `assets/portrait.bin`，在头部关节上装配脸、后脑与发束。身体和头部的正反面纹理由 WebGL 在模型空间合成。号码、布料、雨水和皮肤的效果均依赖网页着色器。
+- 封面和建模参考采用 AI 辅助创作，角色为个人形象的艺术化近似。原始照片未包含在仓库中。
 
 ## 开源组件
 

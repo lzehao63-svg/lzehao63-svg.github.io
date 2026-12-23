@@ -1,14 +1,15 @@
 import * as T from 'three';
-import { createStadium } from './stadium.js?v=10';
-import { createBall } from './ball.js?v=10';
+import { createStadium } from './stadium.js?v=11';
+import { createBall } from './ball.js?v=11';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const mix = (a, b, v) => a + (b - a) * v;
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const V = (...args) => new T.Vector3(...args);
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
-import { createPlayer } from './player.js';
-import { customHead } from './head.js';
+import { createPlayer } from './player.js?v=11';
+import { matchKit, crewNeck } from './kit.js?v=11';
+import { customHead } from './head.js?v=11';
 import { sampleStrike, loadMotion } from './motion.js';
 const { PI, cos, sin } = Math;
 function shadow(scaleX, scaleZ, alpha) {
@@ -69,6 +70,65 @@ function rainfall(scene, mobile) {
     pos.needsUpdate = true;
   };
 }
+// Short exposures show fast rain as fine, uneven streaks in the close cameras.
+// The local precipitation volume follows the player, with depth testing against
+// the shirt and face. Using the match clock keeps reduced-motion frames still.
+function closeRain(mobile) {
+  const count = mobile ? 1050 : 3250;
+  const geo = new T.BufferGeometry();
+  let s = 19;
+  const rand = () => (s = Math.imul(16807, s) >>> 0) / 4294967296;
+  const vertices = new Float32Array(count * 6);
+  const drops = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const x = rand() * 4.2 - 2.1,
+      y = rand() * 2.4 - 1.2,
+      z = rand() * 3.8 - 1.9;
+    vertices.set([x, y, z, x, y, z], i * 6);
+    const speed = rand();
+    drops.set([speed, 0, speed, 1], i * 4);
+  }
+  geo.setAttribute('position', new T.BufferAttribute(vertices, 3));
+  geo.setAttribute('streak', new T.BufferAttribute(drops, 2));
+  const material = new T.ShaderMaterial({
+    uniforms: { seconds: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+     uniform float seconds;
+     attribute vec2 streak;
+     varying float alpha;
+     void main(){
+        float speed=streak.x;
+        vec3 p=position;
+        float y=mod(position.y-seconds*(1.31+1.34*speed),2.4)-1.2;
+        p.y=y+(.011+.030*speed)*streak.y;
+        p.x-=.128*p.y;
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        float d=-mv.z;
+        alpha=(.12+.19*speed)*(.19+.81*streak.y)*smoothstep(1.25,2.09,d)*(1.-smoothstep(2.38,4.,d));
+        gl_Position=projectionMatrix*mv;
+     }`,
+    fragmentShader: `
+    varying float alpha;
+    void main(){ gl_FragColor=vec4(.80,.89,1.,alpha*.84); }`,
+  });
+  const drops3D = new T.LineSegments(geo, material);
+  drops3D.frustumCulled = false;
+  drops3D.renderOrder = 5;
+  return {
+    object: drops3D,
+    update(active, pos, t) {
+      drops3D.visible = active;
+      if (active) {
+        drops3D.position.copy(pos);
+        material.uniforms.seconds.value = t;
+      }
+    },
+  };
+}
+
 function squad(scene, gltf, mobile) {
   const men = [];
   const visitors = { shirt: '#e8e9dc', shorts: '#366495', trim: '#174985', name: 'AWAY' };
@@ -220,7 +280,7 @@ function blurredBackground(renderer, scene, player, ball) {
     depthWrite: false,
     vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:
-      'uniform sampler2D background; uniform vec2 stepUV; varying vec2 v; void main(){vec3 sum=vec3(0.);float weight=0.;for(int i=0;i<10;i++){float a=float(i)*2.3999;vec3 c=texture2D(background,v+vec2(sin(a),cos(a))*sqrt(float(i))*stepUV).rgb;float w=1.+3.*max(c.r,c.b);sum+=c*w;weight+=w;}gl_FragColor=vec4(sum/weight,1.);\n#include <colorspace_fragment>\n}',
+      'uniform sampler2D background; uniform vec2 stepUV; varying vec2 v; void main(){vec3 sum=vec3(0.);float weight=0.;for(int i=0;i<10;i++){float a=float(i)*2.3999;vec3 c=texture2D(background,v+vec2(sin(a),cos(a))*sqrt(float(i))*stepUV).rgb;float w=1.+1.2*max(c.r,c.b);sum+=c*w;weight+=w;}vec3 bg=sum/weight;bg*=.54+.46*smoothstep(.63,1.,v.y);bg=mix(bg,vec3(dot(bg,vec3(.26,.59,.15))),.25);gl_FragColor=vec4(bg*vec3(.38,.43,.45)+vec3(.002,.004,.007),1.);\n#include <colorspace_fragment>\n}',
   });
   copy.add(new T.Mesh(new T.PlaneGeometry(2, 2), material));
   return (camera, aspect, close) => {
@@ -260,9 +320,11 @@ function blurredBackground(renderer, scene, player, ball) {
 }
 export async function initMatch(container) {
   const mobile = matchMedia('(max-width:800px)').matches;
-  const [gltf, face] = await Promise.all([
+  const [gltf, face, athlete, kit] = await Promise.all([
     new GLTFLoader().loadAsync(new URL('../assets/player.glb', import.meta.url).href),
     customHead(mobile),
+    new GLTFLoader().loadAsync(new URL('../assets/athlete.glb', import.meta.url).href),
+    matchKit(),
     loadMotion(),
     document.fonts.load('32px Anton'),
   ]);
@@ -278,10 +340,13 @@ export async function initMatch(container) {
   stage.background = new T.Color(0x07121d);
   stage.fog = new T.FogExp2(0x122433, 0.008);
   const field = createStadium(stage, { mobile }),
-    player = createPlayer(gltf, { hideHead: true }),
+    player = createPlayer(athlete, { material: kit }),
     ball = createBall();
+  const spray = closeRain(mobile);
+  player.root.add(spray.object);
   player.head.add(face);
-  face.position.set(0, 0.008, 0.006);
+  player.bones.neck.add(crewNeck());
+  face.position.set(0, -0.009, -0.009);
   const ambient = new T.HemisphereLight(0xe1f1ff, 0x827363, 1.27);
   const key = new T.DirectionalLight(0xffe3c5, 2.32);
   key.position.set(5, 6, 1);
@@ -327,6 +392,7 @@ export async function initMatch(container) {
         smooth((-t - 1.6) / 0.6) * 0.88,
       );
     }
+    face.userData.alignCollar(player.bones.neck);
     const root = b.hips,
       head = b.head;
     base.position.set(root.x, 0.008, root.z);
@@ -375,16 +441,17 @@ export async function initMatch(container) {
       close = false;
     const z = 1 - progress;
     if (view === 'face') {
-      pos.copy(head).add(V(0.24 + 0.31 * sweep + 0.77 * z, 0.03 + 0.08 * z, -1.93 - 0.38 * z));
+      pos.copy(head).add(V(0.393 + 0.87 * sweep + 0.77 * z, -0.167 + 0.12 * z, -1.93 - 0.38 * z));
       aim.copy(head);
-      aim.y -= 0.084;
-      lens = 16.2 + narrow * 7;
+      aim.y -= 0.057;
+      lens = 14.4 + narrow * 7.9;
       close = true;
     } else if (view === 'back') {
-      pos.copy(root).add(V(-0.44 + 0.62 * sweep - z * 0.85, 0.66 + z * 0.21, 2.03 + 0.92 * z));
+      pos.copy(root).add(V(-0.248 + 0.9 * sweep - z * 0.85, 0.169 + z * 0.31, 2.03 + 0.92 * z));
       aim.copy(root);
-      aim.y = 1.395;
-      lens = 30 + narrow * 16;
+      aim.y = 1.514;
+      aim.x += 0.018 * pan;
+      lens = 23.6 + narrow * 13.8;
       close = true;
     } else if (view === 'wide') {
       const track = smooth((t + 0.31) / 1.35);
@@ -442,13 +509,24 @@ export async function initMatch(container) {
     }
     if (close) {
       // A cool floodlight key and a slightly amber shoulder edge for the two close cameras.
-      rim.intensity = view === 'face' ? 2.35 : 4.18;
-      key.intensity = 2.58;
-      edge.intensity = view === 'back' ? 1.97 : 3.3;
+      rim.intensity = view === 'face' ? 1.35 : 4.52;
+      key.intensity = view === 'face' ? 1.83 : 1.09;
+      edge.intensity = view === 'back' ? 1.41 : 4.7;
     } else {
       rim.intensity = 3.15;
       key.intensity = 2.32;
       edge.intensity = 2.66;
+    }
+    ambient.intensity = close ? 0.88 : 1.27;
+    rim.color.setHex(close ? 0xfff2e0 : 0xddefff);
+    if (close) {
+      key.position.set(5, 4, view === 'face' ? -1.4 : 2);
+      rim.position.set(-3, 4, -5);
+      edge.position.set(-4, 3, 5);
+    } else {
+      key.position.set(5, 6, 1);
+      rim.position.set(-2, 3, -4);
+      edge.position.set(-5, 2, 3);
     }
     crowd(t, wall, target, close);
     field.update(wall, pulse, x, y);
@@ -457,6 +535,9 @@ export async function initMatch(container) {
     cam.fov = lens;
     cam.lookAt(aim);
     cam.updateProjectionMatrix();
+    spray.update(close, aim, wall);
+    // Only the two portrait angles resolve sub-millimetre strands.
+    face.userData.groom.visible = close;
     render(cam, cam.aspect, close);
     if (view === 'tunnel') {
       return [-1, 0, 1].map((d) => {

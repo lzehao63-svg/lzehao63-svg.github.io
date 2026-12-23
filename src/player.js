@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Mesh adapted and rigged from https://mint.gg/free-3d-models/footballer-character (CC0).
+// Supporting cast adapted and rigged from https://mint.gg/free-3d-models/footballer-character (CC0).
 const rest = {
   hips: [0, 0.969, 0],
   chest: [0, 1.307, 0],
@@ -130,10 +130,6 @@ const surface = `
       dye=gold*(.9+.1*sin(792.*P.x));
       if (collar<.081 && P.y>1.55) dye*=.65;
     }
-    if (captain>.5 && P.x<-.219 && sleeve>1.174 && sleeve<1.232) {
-      dye = gold*(.91+.07*knit);
-      if (abs(sleeve-1.18)<.0018 || abs(sleeve-1.226)<.0018) dye*=.39;
-    }
     if (ax<.193 && P.y<1.488)
       dye=mix(dye,gold,.63*(1.-smoothstep(.001,.003,seam)) * (1.-smoothstep(1.4,1.488,P.y)));
     if (ax<.202 && P.y<1.42 && seam<.014) dye*=.70;
@@ -183,19 +179,16 @@ const surface = `
     if (vMapUv.x<0.) {boot=gold*(.45+vMapUv.y*148.); leather=1.;}
     diffuseColor.rgb=mix(diffuseColor.rgb,boot,leather);
   }
-  if (replacement>.5 && P.y>1.553 && ax<.094) {
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.38,.183,.116)*(.94-.5*smoothstep(1.604,1.655,P.y)),(1.-shirtMask)*smoothstep(1.554,1.609,P.y));
-  }
-  if (replacement<.5 && (P.y>1.598 || (P.y<1.32 && ax>.207) || P.y<.641 && P.y>.48) && src.r>src.b*1.4 && src.b>.018 && shirtMask<.2) {
+  if ((P.y>1.598 || (P.y<1.32 && ax>.207) || P.y<.641 && P.y>.48) && src.r>src.b*1.4 && src.b>.018 && shirtMask<.2) {
       diffuseColor.rgb*=complexion;
   }
-  if(replacement<.5 && P.y>1.759 && src.r<.122)diffuseColor.rgb*=hairTone;
+  if(P.y>1.759 && src.r<.122)diffuseColor.rgb*=hairTone;
   if (P.y>1.70 && src.r<.122) {
     diffuseColor.rgb*=vec3(.30,.42,.68)*(.78+.32*sin(P.x*800.+P.z*353.));
   }
 `;
 
-function kit(base, shirt, shorts, trim, name, number, lite, hideHead) {
+function kit(base, shirt, shorts, trim, name, number, lite) {
   const mat = new THREE.MeshStandardMaterial({
     map: base.map,
     normalMap: lite ? null : base.normalMap,
@@ -204,10 +197,8 @@ function kit(base, shirt, shorts, trim, name, number, lite, hideHead) {
   });
   if (mat.normalMap) mat.normalScale.set(0.53, -0.53);
   const uniforms = {
-    replacement: { value: hideHead ? 1 : 0 },
     complexion: { value: { 18: 0.34, 4: 0.81, 6: 0.56, 15: 1.15, 22: 0.51, 1: 0.67 }[number] || 0.97 },
     hairTone: { value: { 18: 0.085, 4: 1.8, 6: 0.35, 15: 3.2, 22: 0.42, 1: 0.67 }[number] || 0.8 },
-    captain: { value: name === 'LEEZY' ? 1 : 0 },
     shirtTone: { value: new THREE.Color(shirt) },
     shortsTone: { value: new THREE.Color(shorts) },
     edgeTone: { value: new THREE.Color(trim) },
@@ -222,7 +213,7 @@ function kit(base, shirt, shorts, trim, name, number, lite, hideHead) {
         '#include <begin_vertex>\nkitPosition=position;',
       );
     shader.fragmentShader =
-      'varying vec3 kitPosition;\nuniform float captain, replacement, complexion, hairTone; uniform vec3 shirtTone, shortsTone, edgeTone;\nuniform sampler2D kitPrint;\n' +
+      'varying vec3 kitPosition;\nuniform float complexion, hairTone; uniform vec3 shirtTone, shortsTone, edgeTone;\nuniform sampler2D kitPrint;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + surface);
   };
   mat.customProgramCacheKey = () => 'matchday-kit-10';
@@ -246,7 +237,7 @@ function axes(q, dir, side) {
 export function createPlayer(
   gltf,
   {
-    hideHead = false,
+    material = null,
     shirt = '#171b25',
     shorts = '#10141e',
     trim = '#eac06a',
@@ -260,39 +251,9 @@ export function createPlayer(
     if (o.isSkinnedMesh) source = o;
   });
   const root = new THREE.Group();
-  let geo = source.geometry;
-  if (hideHead) {
-    geo = new THREE.BufferGeometry();
-    Object.assign(geo.attributes, source.geometry.attributes);
-    const old = source.geometry.index.array,
-      kept = [];
-    // Taper the original jaw into a short continuous neck underneath a custom head.
-    const p = geo.attributes.position.clone();
-    const n = geo.attributes.normal.clone();
-    geo.setAttribute('normal', n);
-    geo.setAttribute('position', p);
-    for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i);
-      if (y < 1.586 || y > 1.71) continue;
-      const x = p.getX(i),
-        z = p.getZ(i);
-      const fit = THREE.MathUtils.smoothstep(y, 1.586, 1.604);
-      const stretch = THREE.MathUtils.smoothstep(y, 1.601, 1.668);
-      const shrink = Math.min(1, 1 / Math.hypot(x / 0.063, z / (0.061 + 0.007 * stretch)));
-      const normal = new V(n.getX(i), n.getY(i), n.getZ(i));
-      normal.lerp(new V(x, 0.001, z).normalize(), fit).normalize();
-      n.setXYZ(i, normal.x, normal.y, normal.z);
-      p.setXYZ(i, x * (1 + fit * (shrink - 1)), y, z * (1 + fit * (shrink - 1)));
-    }
-    for (let i = 0; i < old.length; i += 3) {
-      if (p.getY(old[i]) + p.getY(old[i + 1]) + p.getY(old[i + 2]) < 1.695 * 3)
-        kept.push(old[i], old[i + 1], old[i + 2]);
-    }
-    geo.setIndex(kept);
-  }
   const mesh = new THREE.SkinnedMesh(
-    geo,
-    kit(source.material, shirt, shorts, trim, name, number, lite, hideHead),
+    source.geometry,
+    material || kit(source.material, shirt, shorts, trim, name, number, lite),
   );
   mesh.frustumCulled = false;
   mesh.castShadow = true;
@@ -324,6 +285,12 @@ export function createPlayer(
         axes(q, axis, across);
         q.multiply(seg.correction);
       } else {
+        if (material && a.endsWith('Wrist')) {
+          // Suppress wrist flips caused by underconstrained hand markers.
+          const elbow = a[0] + 'Elbow';
+          across.subVectors(bone.position, points[elbow] || restPose[elbow]).normalize();
+          axis.lerp(across, 0.72).normalize();
+        }
         q.setFromUnitVectors(original, axis);
       }
     }

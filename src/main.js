@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 
-import { chapter, labels, links, names, number } from './content.js?v=10';
+import { chapter, labels, links, names, number } from './content.js?v=11';
 import { setSound, soundMode, cue } from './audio.js';
 const $ = (s) => document.querySelector(s),
   all = (s) => Array.from(document.querySelectorAll(s));
@@ -424,7 +424,7 @@ function setStill(view) {
   const el = $('.standin');
   if (el.dataset.current !== view) {
     el.dataset.current = view;
-    el.style.backgroundImage = 'url("./assets/angles/' + view + '.webp")';
+    el.style.backgroundImage = 'url("./assets/angles/' + view + '.webp?v=11")';
   }
 }
 function fallback() {
@@ -446,7 +446,7 @@ async function prepare() {
   if (pending) return;
   pending = (async () => {
     try {
-      const mod = await import('./match.js?v=10');
+      const mod = await import('./match.js?v=11');
       const test = document.createElement('canvas').getContext('webgl2');
       if (!test) return fallback();
       test.getExtension('WEBGL_lose_context')?.loseContext();
