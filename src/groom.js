@@ -1,6 +1,6 @@
-import { createHairSprings } from './hair-springs.js?v=17';
+import { createHairSprings } from './hair-springs.js?v=18';
 import * as T from 'three';
-import { createHairMaterials } from '../vendor/hair-shader.js?v=17';
+import { createHairMaterials } from '../vendor/hair-shader.js?v=18';
 
 // Each strip is a bundle of fibres. R records strand coverage, G stores
 // distance from the root, and B is an independently sampled strand tone.

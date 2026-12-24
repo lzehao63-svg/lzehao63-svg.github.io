@@ -1,18 +1,20 @@
-import { applyStride } from './stride.js?v=17';
-import { performanceAt, breathe, setupDuration } from './performance.js?v=17';
+import { applyScissors } from './scissors.js?v=18';
+import { applyFinish } from './finish.js?v=18';
+import { applyStride } from './stride.js?v=18';
+import { performanceAt, breathe, setupDuration } from './performance.js?v=18';
 import * as T from 'three';
-import { createStadium } from './stadium.js?v=17';
-import { createBall } from './ball.js?v=17';
+import { createStadium } from './stadium.js?v=18';
+import { createBall } from './ball.js?v=18';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const mix = (a, b, v) => a + (b - a) * v;
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const V = (...args) => new T.Vector3(...args);
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
-import { createPlayer } from './player.js?v=17';
-import { matchKit, crewNeck } from './kit.js?v=17';
-import { customHead } from './head.js?v=17';
-import { sampleStrike, loadMotion } from './motion.js?v=17';
+import { createPlayer } from './player.js?v=18';
+import { matchKit, crewNeck } from './kit.js?v=18';
+import { customHead } from './head.js?v=18';
+import { sampleStrike, loadMotion } from './motion.js?v=18';
 const { PI, cos, sin } = Math;
 function shadow(scaleX, scaleZ, alpha) {
   const cv = document.createElement('canvas');
@@ -168,7 +170,7 @@ function squad(scene, gltf, mobile) {
     add('mark', 12, 7.9, -6.2, PI + 0.67);
     add('home', 11, -9.1, -2.1, -0.5);
   }
-  function update(t, clock, target, near) {
+  function update(t, clock, target, near, drill = null) {
     const dive = smooth((t - 0.265) / 0.65),
       drop = smooth((t - 0.85) / 0.47),
       lean = smooth((t + 0.33) / 0.43);
@@ -176,8 +178,8 @@ function squad(scene, gltf, mobile) {
       const { player: p, x, z, role, spot, points: b, turn } = men[i];
       const keeper = role === 'keeper',
         barrier = role === 'wall';
-      p.root.visible = spot.visible = !near;
-      if (near) continue;
+      p.root.visible = spot.visible = !near && (!drill || keeper);
+      if (!p.root.visible) continue;
       const breath = sin(clock * 2.05 + i * 8.63);
       const r = p.restPose;
       for (const k in r) b[k].copy(r[k]);
@@ -185,7 +187,33 @@ function squad(scene, gltf, mobile) {
         Z = z,
         Y = 0,
         angle = 0;
-      if (keeper) {
+      if (keeper && drill) {
+        const k = drill.keeper;
+        const fly = smooth(k.dive),
+          land = smooth((drill.shotAge - 0.72) / 0.55);
+        X = k.x;
+        const stretch = fly * Math.abs(k.dir),
+          lift = clamp((k.height - 0.42) / 1.38);
+        angle = k.dir * (1.37 * fly + 0.13 * land * fly);
+        Y = (0.24 + lift * 0.66) * stretch * (1 - land) + 0.12 * stretch * land;
+        const crouch = (0.125 + 0.013 * breath) * (1 - stretch);
+        for (const sign of [-1, 1]) {
+          const l = sign === 1 ? 'r' : 'l';
+          b[l + 'Elbow'].set(sign * mix(0.405, 0.245, stretch), 1.29 + 0.44 * stretch, -0.115);
+          b[l + 'Wrist'].set(sign * mix(0.59, 0.21, stretch), 1.09 + 0.85 * stretch, -0.205);
+          b[l + 'Hand'].set(sign * mix(0.68, 0.18, stretch), 1.06 + 0.99 * stretch, -0.22);
+          if (!k.dir && drill.shotAge > 0) {
+            const high = clamp(k.height / 1.91);
+            b[l + 'Hand'].lerp(V(sign * 0.12, 0.55 + high * 1.41, -0.33), fly);
+            b[l + 'Wrist'].lerp(V(sign * 0.17, 0.69 + high * 1.1, -0.24), fly);
+          }
+          b[l + 'Knee'].z -= 0.167 * (1 - stretch);
+          b[l + 'Knee'].x += 0.058 * sign;
+          b[l + 'Ankle'].x += 0.13 * sign;
+          b[l + 'Toe'].x += 0.145 * sign;
+        }
+        for (const k of Object.keys(b)) if (!/Toe|Ankle|Knee/.test(k)) b[k].y -= crouch;
+      } else if (keeper) {
         if (target === 0) {
           b.lElbow.set(-0.32, 1.62, -0.15);
           b.rElbow.set(0.32, 1.62, -0.15);
@@ -261,7 +289,11 @@ function squad(scene, gltf, mobile) {
       }
       p.root.position.set(X, Y, Z);
       p.root.rotation.set(0, turn, angle, 'YXZ');
-      spot.position.set(X + (keeper ? target * dive * 0.77 : 0), 0.008, Z);
+      spot.position.set(
+        X + (keeper ? (drill ? drill.keeper.dir * drill.keeper.dive * 0.82 : target * dive * 0.77) : 0),
+        0.008,
+        Z,
+      );
       spot.material.opacity = 0.84 - Y * 0.45;
       p.pose(b);
       if (barrier) {
@@ -405,6 +437,21 @@ export async function initMatch(container) {
   const field = createStadium(stage, { mobile }),
     player = createPlayer(athlete, { material: kit }),
     ball = createBall();
+  // A fine contour only where a boot or leg hides the ball. Render the
+  // camera-facing plane just in front of the ball, with inverted depth.
+  const occluded = new T.Mesh(
+    new T.RingGeometry(0.096, 0.109, 48),
+    new T.MeshBasicMaterial({
+      color: 0xffedc2,
+      depthFunc: T.GreaterDepth,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.65,
+      toneMapped: false,
+    }),
+  );
+  occluded.renderOrder = 12;
+  stage.add(occluded);
   const spray = closeRain(mobile);
   player.root.add(spray.object);
   player.head.add(face);
@@ -459,7 +506,9 @@ export async function initMatch(container) {
   ) {
     if (W !== container.clientWidth || H !== container.clientHeight) resize();
     const training = !!runner;
-    const detail = training && runner.zoom;
+    const duel = runner?.ball ? runner : null;
+    const detail = training && runner.zoom && !duel?.kick;
+    if (duel) wall = clock = duel.now;
     if (training) {
       player.root.position.set(runner.x, 0, runner.z);
       player.root.rotation.y = runner.yaw;
@@ -474,16 +523,36 @@ export async function initMatch(container) {
     const playhead = shooting ? setup : clock;
     const act = detail ? {} : acting ? performanceAt(playhead, target, shooting, reduced.matches) : resting;
     const b = training
-      ? applyStride(player, wall, runner.distance, runner.speed, undefined, runner.turn)
+      ? applyStride(player, wall, runner.distance, runner.speed, undefined, runner.turn, duel)
       : sampleStrike(t, player.restPose, !acting);
+    if (duel?.trick) applyScissors(player, b, duel);
+    if (duel?.kick) {
+      const k = duel.kick,
+        dx = k.x - duel.x,
+        dz = k.z - duel.z;
+      applyFinish(
+        player,
+        b,
+        k.t,
+        k.foot,
+        dx * cos(duel.yaw) - dz * sin(duel.yaw),
+        dx * sin(duel.yaw) + dz * cos(duel.yaw),
+        duel,
+      );
+    }
     if (acting) {
       const shoulder = performanceAt(Math.max(0, playhead - 0.135), target, shooting, reduced.matches).volume;
       breathe(b, act.volume, shoulder);
     }
     if (training) {
-      const effort = runner.speed / 4.6;
+      const effort = clamp(runner.speed / 5.8);
       neckTarget.setFromEuler(
-        new T.Euler(-0.06 + 0.054 * effort, -0.18 * runner.turn, 0.026 * runner.turn, 'YXZ'),
+        new T.Euler(
+          -0.06 + 0.054 * effort - (duel && !duel.kick ? 0.105 : 0),
+          -0.18 * runner.turn,
+          0.026 * runner.turn,
+          'YXZ',
+        ),
       );
       player.head.quaternion.slerp(neckTarget, 0.81);
       if (detail) {
@@ -555,6 +624,11 @@ export async function initMatch(container) {
       );
     }
     ball.rotation.set(-s * 14.1 - after * 1.8, -s * 25.1 - after * 1.24, 0.47 + s * 4.3);
+    if (duel) {
+      const { x, y, z, rx, ry, rz } = duel.ball;
+      ball.position.set(x, y, z);
+      ball.rotation.set(rx, ry, rz);
+    }
     contact.position.set(ball.position.x, 0.009, ball.position.z);
     contact.material.opacity = 0.88 / (ball.position.y + 0.89) ** 2;
     contact.scale.setScalar(0.95 + ball.position.y * 0.55);
@@ -573,6 +647,71 @@ export async function initMatch(container) {
         pos.copy(aim).add(V(-2.36 * sin(theta), 0.016, -2.36 * cos(theta)));
         lens = 15.3 + 8.5 * narrow;
         close = true;
+      } else if (duel) {
+        const a = duel,
+          touch = duel.ball,
+          flight = Math.max(0, a.shotAge),
+          range = Math.hypot(a.x - touch.x, a.z - touch.z);
+        const track = smooth((flight - 0.036) / 0.67);
+        // Hold the goal in frame after a miss instead of following the ball into the stand.
+        const focusZ = Math.max(-20.3, touch.z);
+        const focusX = touch.z < -18 ? Math.max(-4.7, Math.min(4.7, touch.x)) : touch.x;
+        if (duel.replay) {
+          // A second camera on the recorded attempt, preserving every bounce.
+          const f = smooth((a.shotAge + 0.1) / 0.72);
+          const sign = (a.kick?.goal ?? 2) > 0 ? -1 : 1;
+          const originX = a.kick?.x ?? a.x,
+            originZ = a.kick?.z ?? a.z;
+          const standoff = 7.8 + 3.7 * narrow;
+          pos.set(originX + sign * standoff, 1.28 + 2.5 * f, originZ + 0.91 - 3.35 * f);
+          aim.set(
+            mix(a.x, focusX, 0.42 + 0.58 * f),
+            mix(0.83, touch.y, 0.86 * f),
+            mix(a.z, focusZ, 0.36 + 0.64 * f),
+          );
+          lens = 27 + narrow * 11 + f * 4;
+        } else if (duel.tele) {
+          const x = mix(a.x, focusX, 0.28 + 0.65 * track);
+          const z = mix(a.z, focusZ, 0.28 + 0.65 * track);
+          // A diagonal high camera for portrait screens, a lower sideline lens on desktop.
+          const depth = Math.max(4, 18 + z);
+          const slope = Math.max(-0.55, Math.min(0.55, x / depth));
+          const lead = clamp(depth / 21) * (1 - track);
+          pos.set(x - 13 + 11.2 * narrow + slope * 12 * narrow, 6.9 + 2.2 * narrow, z + 9.1 + 4.5 * narrow);
+          aim.set(x - slope * 3 * narrow, 1.04 + touch.y * 0.22, z - 0.8 - (4.4 - 0.65 * narrow) * lead);
+          lens = 34.5 + narrow * 16;
+        } else {
+          // Steady long-lens follow, easing towards the ball after contact.
+          const space = clamp(a.speed / 5.8);
+          const gap = clamp((range - 1.05) / 4.1) * (1 - track);
+          const trackX = reduced.matches ? a.x : a.camX;
+          const trackZ = reduced.matches ? a.z : a.camZ;
+          const ahead = clamp((a.z + 18) / 18);
+          const tx = mix(a.x, touch.x, 0.24 + 0.26 * gap);
+          const tz = mix(a.z, touch.z, 0.24 + 0.26 * gap);
+          const wide = gap * Math.min(10, range * 0.71);
+          const cameraZ = mix(trackZ + 5.5 + narrow * 0.82, Math.max(-10.6, touch.z + 8.4), track);
+          // Point the shoulder camera down the line to goal, even on a narrow pitch view.
+          const depth = Math.max(3, 18 + a.z),
+            shift = Math.max(-0.48, Math.min(0.48, a.x / depth));
+          const shoulder = 2.55 - 1.36 * narrow;
+          pos.set(
+            mix(trackX + shoulder + shift * (5.6 + narrow * 0.82), focusX * 0.38, track),
+            3.18 + 0.94 * space + 0.52 * narrow + wide * 0.74 + track * 0.55,
+            cameraZ + wide * (1 - track),
+          );
+          aim.set(
+            mix(tx - 1.1 * shift + 0.54 + 0.15 * narrow, focusX * 0.82, track),
+            mix(1.24 - 0.16 * narrow + 0.26 * space, Math.max(0.76, touch.y * 0.76), track),
+            mix(tz - 0.76 - 0.53 * ahead, focusZ - 0.58, track),
+          );
+          lens =
+            38 +
+            11 * narrow +
+            space * 2.4 +
+            track * (2 + 18 * narrow) +
+            narrow * (1 - track) * 21 * clamp((15 - depth) / 10);
+        }
       } else {
         const space = runner.speed / 4.6;
         const trackX = reduced.matches ? runner.x : runner.camX;
@@ -702,9 +841,10 @@ export async function initMatch(container) {
       rim.position.set(-2, 3, -4);
       edge.position.set(-5, 2, 3);
     }
-    crowd(t, wall, target, close || training);
-    ball.visible = contact.visible = !training;
-    field.update(wall, pulse, x, y);
+    crowd(t, wall, target, close || (training && !duel), duel);
+    ball.visible = contact.visible = !training || (!!duel && !detail);
+    if (duel) field.update(wall, duel.net, duel.netX, duel.netY);
+    else field.update(wall, pulse, x, y);
     rain(wall);
     cam.position.copy(pos);
     cam.fov = lens;
@@ -714,7 +854,22 @@ export async function initMatch(container) {
     // Keep the silhouette through the cut to the tracking camera.
     face.userData.groom.visible = close || cam.position.distanceTo(head) < 12;
     face.userData.groom.children[0].visible = close || cam.position.distanceTo(head) < 4;
+    occluded.visible = !!duel && !detail && !duel.replay && duel.shotAge < 0;
+    if (occluded.visible) {
+      occluded.quaternion.copy(cam.quaternion);
+      occluded.position
+        .copy(ball.position)
+        .addScaledVector(V().subVectors(cam.position, ball.position).normalize(), 0.116);
+    }
     render(cam, cam.aspect, close);
+    if (duel && duel.charging) {
+      const target = V(
+        duel.aim * (2.69 + 1.2 * clamp((duel.power - 0.78) / 0.22)),
+        0.25 + 2 * clamp((duel.power - 0.3) / 0.7),
+        -18,
+      ).project(cam);
+      return [(1 + target.x) * 50, (1 - target.y) * 50];
+    }
     if (view === 'tunnel') {
       return [-1, 0, 1].map((d) => {
         const c = V(2.65 * d, 1.79, -18).project(cam);

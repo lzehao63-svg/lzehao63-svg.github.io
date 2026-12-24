@@ -21,7 +21,7 @@ export function createRunner() {
     });
   }
   reset();
-  function tick(dt, x, z, fast) {
+  function tick(dt, x, z, fast, pace) {
     const size = Math.hypot(x, z);
     if (size > 1) {
       x /= size;
@@ -38,7 +38,7 @@ export function createRunner() {
       const delta = clamp(error, -6.6 * h, 6.6 * h);
       state.yaw += delta;
       state.turn += (-delta / Math.max(0.00001, h * 6.6) - state.turn) * (1 - Math.exp(-10 * h));
-      const desired = (fast ? 4.6 : 1.7) * intensity * clamp(1.55 - Math.abs(error), 0, 1);
+      const desired = (pace ?? (fast ? 4.6 : 1.7)) * intensity * clamp(1.55 - Math.abs(error), 0, 1);
       const speed = approach(state.speed, desired, h * (desired < state.speed ? 16 : 9));
       const nx = clamp(state.x - Math.sin(state.yaw) * speed * h, -33.4, 33.4);
       const nz = clamp(state.z - Math.cos(state.yaw) * speed * h, -15.1, 83.4);
@@ -104,12 +104,16 @@ export function trainingInput(stick) {
   return {
     clear,
     keys,
-    update(runner, dt) {
+    input() {
       const left = +has('KeyA', 'ArrowLeft'),
         right = +has('KeyD', 'ArrowRight');
       const up = +has('KeyW', 'ArrowUp'),
         down = +has('KeyS', 'ArrowDown');
-      return runner.tick(dt, right - left + x, down - up + z, sprint || has('ShiftLeft', 'ShiftRight'));
+      return { x: right - left + x, z: down - up + z, fast: sprint || has('ShiftLeft', 'ShiftRight') };
+    },
+    update(runner, dt) {
+      const { x, z, fast } = this.input();
+      return runner.tick(dt, x, z, fast);
     },
   };
 }

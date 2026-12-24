@@ -1,5 +1,5 @@
 // Re-time individual captures instead of playing one fixed expression over every shot.
-import { curves } from './curves.js?v=17';
+import { curves } from './curves.js?v=18';
 export const setupDuration = 3.72;
 const clamp = (t) => Math.min(1, Math.max(0, t));
 function smooth(t) {

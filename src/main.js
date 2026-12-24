@@ -1,8 +1,9 @@
-import { createRunner, directionKeys, trainingInput } from './training.js?v=17';
-import { setupDuration } from './performance.js?v=17';
-import { icon } from './icons.js?v=17';
+import { createAttack, chargeTime } from './attack.js?v=18';
+import { directionKeys, trainingInput } from './training.js?v=18';
+import { setupDuration } from './performance.js?v=18';
+import { icon } from './icons.js?v=18';
 
-import { chapter, labels, links, names, number } from './content.js?v=17';
+import { chapter, labels, links, names, number } from './content.js?v=18';
 import { setSound, soundMode, cue } from './audio.js';
 const $ = (s) => document.querySelector(s),
   all = (s) => Array.from(document.querySelectorAll(s));
@@ -302,12 +303,13 @@ $('#eyewear').onclick = () => {
   });
 };
 const film = $('#film');
-const runner = createRunner(),
+const runner = createAttack(),
   controls = trainingInput($('#stick'));
 function freeRun(on) {
   const dest = on ? 'walk' : 'film';
   history.replaceState(history.state, '', location.pathname + location.search + '#' + dest);
-  if (on) runner.reset();
+  releaseButton(null, true);
+  if (on) runner.reset(true);
   else controls.clear();
   goPhase(on ? 'walk' : 'intro');
   $('.exit').focus({ preventScroll: true });
@@ -315,7 +317,13 @@ function freeRun(on) {
 $('#roam').onclick = () => transition(() => freeRun(true));
 function changeTracking() {
   transition(() => {
-    runner.state.zoom = !runner.state.zoom;
+    const r = runner.state;
+    if (r.mode !== 'play' || runner.replaying) return;
+    if (r.tele) {
+      r.tele = false;
+      r.zoom = true;
+    } else if (r.zoom) r.zoom = false;
+    else r.tele = true;
     last = 0;
     updateHud();
     changed = true;
@@ -323,6 +331,177 @@ function changeTracking() {
   });
 }
 
+let lastMode = '',
+  holder = null,
+  startTime = 0,
+  dragX = 0,
+  dragY = 0,
+  manualAim = null;
+const attackActive = () => mode === 'film' && phase === 'walk' && ready && !still;
+function resetAttempt() {
+  if (!attackActive()) return;
+  releaseButton(null, true);
+  controls.clear();
+  runner.reset();
+  last = 0;
+  lastMode = '';
+  switchView();
+  updateHud();
+  changed = true;
+  drawNow();
+}
+function trickOrReplay() {
+  if (!attackActive()) return;
+  if (runner.state.mode === 'done') {
+    if (runner.replaying) {
+      runner.stopReplay();
+      switchView();
+      return;
+    }
+    runner.replay();
+    switchView();
+  } else runner.feint(controls.input().x < -0.1 ? -1 : 1);
+}
+function beginButton(id, e) {
+  if (!attackActive() || holder !== null || runner.replaying) return;
+  if (runner.state.mode === 'done') {
+    resetAttempt();
+    return;
+  }
+  if (runner.state.loose) {
+    resetAttempt();
+    return;
+  }
+  if (runner.state.zoom) $('#alt span').textContent = t2('转播', 'TV cam');
+  runner.press();
+  if (!runner.state.charging) return;
+  holder = id;
+  startTime = performance.now();
+  manualAim = null;
+  if (e) {
+    dragX = e.clientX;
+    dragY = e.clientY;
+    $('#shoot').setPointerCapture(e.pointerId);
+  }
+  pitchHud(runner.state);
+}
+function releaseButton(id, cancel = false) {
+  if (holder === null || (id !== null && id !== holder)) return;
+  holder = null;
+  if (cancel) {
+    runner.cancel();
+    return;
+  }
+  const { x, z } = controls.input();
+  runner.release(
+    manualAim ?? x,
+    manualAim === 0 ? 1 : z,
+    (performance.now() - startTime) / 1000 / chargeTime,
+  );
+}
+const fire = $('#shoot');
+fire.onpointerdown = (e) => {
+  if (e.button === 0) {
+    e.preventDefault();
+    beginButton(e.pointerId, e);
+  }
+};
+fire.onpointermove = (e) => {
+  if (e.pointerId !== holder) return;
+  const x = e.clientX - dragX;
+  if (Math.abs(x) > 10) manualAim = Math.sign(x);
+  else if (Math.abs(e.clientY - dragY) > 18) manualAim = 0;
+  if (manualAim !== null) runner.state.aim = manualAim;
+};
+fire.onpointerup = (e) => releaseButton(e.pointerId);
+fire.onpointercancel = fire.onlostpointercapture = (e) => releaseButton(e.pointerId, true);
+fire.oncontextmenu = (e) => e.preventDefault();
+fire.onclick = (e) => {
+  if (e.detail === 0 && holder === null) {
+    beginButton('click');
+    releaseButton('click');
+  }
+};
+$('#cut').onclick = trickOrReplay;
+$('#restart').onclick = resetAttempt;
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') releaseButton('key');
+});
+window.addEventListener('blur', () => releaseButton(null, true));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseButton(null, true);
+});
+function pitchHud(s) {
+  const done = s.mode === 'done',
+    loose = s.loose && s.mode === 'play' && !s.outcome,
+    held = s.charging && !s.replay;
+  const state = [s.mode, s.outcome, s.replay, loose, s.tele, s.zoom, lang].join('-');
+  const secs = 89 * 60 + 47 + Math.floor(s.now),
+    clock = $('#clock');
+  const minute = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  if (clock.textContent !== minute) clock.textContent = minute;
+  const power = $('#powerBox');
+  power.hidden = !held;
+  if (held) {
+    const value = clampPower(
+      Math.max(s.power, holder === null ? 0 : (performance.now() - startTime) / 1000 / chargeTime),
+    );
+    power.style.setProperty('--power', value);
+    power.classList.toggle('high', value > 0.86);
+    const aim = manualAim ?? s.aim;
+    $('#powerLabel').textContent =
+      (aim < -0.2 ? t2('左侧', 'Left') : aim > 0.2 ? t2('右侧', 'Right') : t2('中路', 'Centre')) +
+      '  /  ' +
+      Math.round(value * 100) +
+      '%';
+  }
+  if (state === lastMode) return;
+  lastMode = state;
+  const btn = $('#cut'),
+    label = (el, i, name, key) =>
+      (el.innerHTML = icon(i) + '<span>' + name + '</span>' + (key ? '<kbd>' + key + '</kbd>' : ''));
+  const verdict = {
+    goal: t2('进球！', 'GOAL!'),
+    saved: t2('门将扑出', 'SAVED'),
+    frame: t2('击中门框', 'WOODWORK'),
+    short: t2('射门力道不足', 'SHORT'),
+    miss: t2('偏出球门', 'OFF TARGET'),
+    out: t2('出界', 'OUT'),
+  };
+  $('#attempt').hidden = !s.outcome && !loose;
+  $('#verdict').textContent = verdict[s.outcome] ?? (loose ? t2('追上足球', 'Chase the ball') : '');
+  $('#velocity').textContent = s.pace && s.outcome ? s.pace + ' km/h' : '';
+  $('#score').textContent = s.tally + ' – 0';
+  $('#onair').textContent = s.replay
+    ? 'LEEZY TV  /  REPLAY'
+    : s.tele
+      ? 'LEEZY TV'
+      : t2('自由带球', 'DRIBBLE');
+  $('#stick').hidden = !!s.kick || done || s.replay;
+  $('#pad').hidden = !done && !s.replay && !!s.kick;
+  $('#alt').disabled = !!s.kick || s.replay || s.mode !== 'play';
+  btn.hidden = (done && !s.kick) || loose;
+  btn.disabled = !s.replay && !done && s.mode !== 'play';
+  fire.disabled = !done && (s.replay || (!s.charging && s.mode !== 'play'));
+  if (s.replay) label(btn, 'SkipForward', t2('结束回放', 'Skip'), 'C');
+  else if (done) label(btn, 'Play', t2('慢动作回放', 'Replay'), 'C');
+  else label(btn, 'Waypoints', t2('踩单车', 'Scissors'), 'C');
+  if (done || loose) label(fire, 'RotateCcw', t2('再来一次', 'Restart'), 'R');
+  else label(fire, 'Target', held ? t2('松开射门', 'Release') : t2('按住射门', 'Hold to shoot'), 'Space');
+  fire.hidden = !!s.replay;
+  fire.classList.toggle('winding', held);
+  $('#callout').textContent = 'LEEZY';
+  $('#options').innerHTML = held
+    ? '<kbd>A / D</kbd>' + t2('瞄准两侧', 'Aim') + '<kbd>S</kbd>' + t2('中路', 'Centre')
+    : '<kbd>WASD</kbd>' +
+      t2('移动', 'Move') +
+      '<kbd>Shift</kbd>' +
+      t2('加速', 'Sprint') +
+      '<kbd>V</kbd>' +
+      t2('换机位', 'Camera');
+  if (s.replay) $('#options').textContent = t2('慢动作回放', 'SLOW MOTION');
+}
+const clampPower = (x) => Math.max(0, Math.min(x, 1));
 film.addEventListener('pointerdown', (e) => {
   if (!closeUp() || e.button !== 0 || !e.isPrimary || e.target.closest('button')) return;
   dragging = { id: e.pointerId, x: e.clientX, start: rotation };
@@ -353,8 +532,17 @@ function updateHud() {
   const walking = phase === 'walk';
   $('#roam').hidden = phase !== 'intro' || still;
   $('#stick').hidden = !walking;
+  $('#finishUI').hidden = $('#pitchTools').hidden = !walking;
+  const bar = walking ? $('#pitchTools') : $('.verbs');
+  if ($('#alt').parentNode !== bar) bar.append($('#alt'), $('#advance'));
+  if (!walking) {
+    $('#alt').disabled = false;
+    releaseButton(null, true);
+    lastMode = '';
+  }
+
   film.classList.toggle('training', walking);
-  setLabel(film, walking ? t2('自由跑动', 'Free roam') : t2('互动任意球', 'Interactive free kick'));
+  setLabel(film, walking ? t2('自由带球', 'Dribble') : t2('互动任意球', 'Interactive free kick'));
   const scoring = phase === 'result',
     aiming = phase === 'aim',
     live = phase === 'flight';
@@ -370,9 +558,13 @@ function updateHud() {
   $('.spots').innerHTML = '';
   if (walking) {
     title = 'LEEZY';
-    note = t2('自由跑动', 'FREE ROAM');
-    primary = t2('回到罚球', 'Free kick');
-    second = runner.state.zoom ? t2('全身跟拍', 'Full body') : t2('球员特写', 'Close-up');
+    note = t2('自由带球', 'FREE ROAM');
+    primary = t2('任意球', 'Free kick');
+    second = runner.state.zoom
+      ? t2('跟拍', 'Follow')
+      : runner.state.tele
+        ? t2('特写', 'Close-up')
+        : t2('转播', 'TV cam');
     opts.innerHTML =
       '<kbd>WASD</kbd>' +
       t2('移动', 'Move') +
@@ -380,7 +572,8 @@ function updateHud() {
       t2('加速', 'Sprint') +
       '<kbd>V</kbd>' +
       t2('换机位', 'Camera');
-    $('#onair').textContent = t2('自由跑动', 'FREE ROAM');
+    lastMode = '';
+    $('#onair').textContent = t2('自由带球', 'FREE ROAM');
   } else if (phase === 'intro') {
     title = 'LEEZY';
     note = t2('10    /    李泽昊     ·     任意球', '10    /    LI ZEHAO     ·     FREE KICK');
@@ -444,6 +637,11 @@ function updateHud() {
     primary +
     '</span>' +
     icon(live ? (playing ? 'Pause' : 'Play') : aiming ? 'Target' : scoring ? 'RotateCcw' : 'ArrowRight');
+  if (walking) {
+    next.innerHTML = icon('Flag') + '<span>' + primary + '</span>';
+    lastMode = '';
+    pitchHud(runner.state);
+  }
   const lower = $('.lower');
   if (!reduced.matches)
     lower.animate(
@@ -555,7 +753,7 @@ function setStill(view) {
   if (el.dataset.variant !== variant) {
     el.dataset.current = view;
     el.dataset.variant = variant;
-    el.style.backgroundImage = 'url("./assets/angles/' + variant + '.webp?v=17")';
+    el.style.backgroundImage = 'url("./assets/angles/' + variant + '.webp?v=18")';
   }
 }
 function fallback() {
@@ -578,7 +776,7 @@ async function prepare() {
   if (pending) return;
   pending = (async () => {
     try {
-      const mod = await import('./match.js?v=17');
+      const mod = await import('./match.js?v=18');
       const test = document.createElement('canvas').getContext('webgl2');
       if (!test) return fallback();
       test.getExtension('WEBGL_lose_context')?.loseContext();
@@ -642,12 +840,15 @@ function draw(now) {
     }
   }
   let key,
+    livePlay,
     time = t;
   if (live) {
     if (walking) {
       key = 'walk';
       time = -3.55;
-      controls.update(runner, dt);
+      livePlay = controls.update(runner, dt);
+      if (manualAim !== null && livePlay.charging && !livePlay.replay) livePlay.aim = manualAim;
+      pitchHud(livePlay);
     }
     if (phase === 'intro') {
       key = take ? 'face' : 'back';
@@ -710,12 +911,21 @@ function draw(now) {
         wearing,
         sceneClock,
         live && readingGoal() ? Math.max(0, t - runStart + setupDuration) : -1,
-        walking ? runner.state : null,
+        walking ? livePlay : null,
       );
     } catch (err) {
       console.warn('Scene render failed', err.message);
       fallback();
       return;
+    }
+  }
+  if (walking) {
+    const mark = $('#reticle');
+    mark.hidden =
+      !coords || livePlay.replay || coords[0] < 1 || coords[0] > 99 || coords[1] < 1 || coords[1] > 99;
+    if (!mark.hidden) {
+      mark.style.left = coords[0] + '%';
+      mark.style.top = coords[1] + '%';
     }
   }
   if (coords && live && phase === 'aim')
@@ -730,6 +940,7 @@ function draw(now) {
 let departure = 0;
 function route(next, index = 0, selected = 0) {
   controls.clear();
+  releaseButton(null, true);
   const before = mode;
   if (before === 'folio' && next === 'folio') {
     selectPage(index, selected);
@@ -774,7 +985,7 @@ function route(next, index = 0, selected = 0) {
   panel.classList.remove('closing');
   if (next === 'film') {
     pick = 1;
-    runner.reset();
+    runner.reset(true);
     goPhase(location.hash === '#walk' && !still ? 'walk' : 'intro');
     $('.exit').focus({ preventScroll: true });
   } else {
@@ -877,6 +1088,14 @@ document.addEventListener('keydown', (e) => {
       ) {
         e.preventDefault();
         controls.keys.add(e.code);
+        return;
+      }
+      if (['Space', 'KeyR', 'KeyC'].includes(e.code)) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (e.code === 'Space') beginButton('key');
+        else if (e.code === 'KeyR') resetAttempt();
+        else trickOrReplay();
         return;
       }
       if (e.key === 'Escape' || e.code === 'KeyV') {

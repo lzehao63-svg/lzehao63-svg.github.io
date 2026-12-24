@@ -1,5 +1,5 @@
 import { Object3D, Vector3, Quaternion } from 'three';
-import { VRMSpringBoneJoint } from './spring-joint.js?v=17';
+import { VRMSpringBoneJoint } from './spring-joint.js?v=18';
 
 // Rest guides in mm, from the negative X fringe across the brow, temples,
 // crown and nape. The rendered roots stay pinned to the original hair edit.

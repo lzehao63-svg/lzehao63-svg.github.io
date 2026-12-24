@@ -1,8 +1,8 @@
-import { rigLips } from './lips.js?v=17';
-import { groom } from './groom.js?v=17';
-import { loadSkinDetail, skinPars, transmission } from './skin.js?v=17';
+import { rigLips } from './lips.js?v=18';
+import { groom } from './groom.js?v=18';
+import { loadSkinDetail, skinPars, transmission } from './skin.js?v=18';
 import * as T from 'three';
-import { eyewear } from './eyewear.js?v=17';
+import { eyewear } from './eyewear.js?v=18';
 
 // Decimated TripoSR surface in metres relative to the head joint.
 // Rest positions, front UVs, sRGB + projection confidence and triangle indices.

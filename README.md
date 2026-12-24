@@ -1,20 +1,30 @@
 # LEEZY 10 · 李泽昊
 
-[个人主场](https://lzehao63-svg.github.io/) · [球员特写](https://lzehao63-svg.github.io/#face) · [主罚任意球](https://lzehao63-svg.github.io/#film) · [项目高光](https://lzehao63-svg.github.io/#projects)
+[个人主场](https://lzehao63-svg.github.io/) · [球员特写](https://lzehao63-svg.github.io/#face) · [带球射门](https://lzehao63-svg.github.io/?v=18#walk) · [主罚任意球](https://lzehao63-svg.github.io/#film) · [项目高光](https://lzehao63-svg.github.io/#projects)
 
 ![LEEZY 10 主场](assets/cover.webp)
 
 在终场前主罚一次任意球。观察人墙，切换到主罚视角，在球门上点选目标再射门。点击射门后，长焦镜头跟随球员寻找目标、深呼吸和低头看球，再切到背后跟拍。可以定格、直接助跑、换机位，或从转播席、跟拍、门内和球路四个角度回看同一次射门。
 
-在[自由跑动](https://lzehao63-svg.github.io/?v=17#walk)中，用 WASD 或方向键在场地内移动。按住 Shift 加速，按 V 切换全身跟拍和球员特写，按 Esc 回到任意球。手机用左下角摇杆，推到外圈加速。自由跑动使用 WebGL 2，只控制球员走跑，带球与对抗不在这一模式内。
+在[自由带球](https://lzehao63-svg.github.io/?v=18#walk)里挑战门将。轻带时等球靠近再切方向，冲刺时留出追球距离。每次触球只改变速度，急停后球还会继续滚。连续攻同一侧，门将会逐渐偏向那边。
 
-在[球员特写](https://lzehao63-svg.github.io/?v=17#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 时会显示预渲染视角。开启系统的减少动态效果时，跳过射门前的特写并关闭头发惯性。
+| 动作 | 键盘 | 手机 |
+| --- | --- | --- |
+| 带球与冲刺 | WASD 或方向键，按住 Shift 加速 | 左下摇杆，推到外圈加速 |
+| 双踩单车 | C，按住 A 可向左拨出 | 点击踩单车，配合摇杆选方向 |
+| 射门 | 按住空格，A / D 瞄两侧，S 瞄中路，松开出脚 | 长按射门，左右滑动选边，上划瞄中路，松手出脚 |
+| 慢动作回放 | 射门结束按 C，再按一次跳过 | 点击慢动作回放 |
+| 机位与重开 | V 切换跟拍、转播与特写，R 重开，Esc 返回任意球 | 右上角切机位、重置或返回任意球 |
+
+自由带球需要 WebGL 2。蓄力条两条白线之间适合瞄准远角，蓄满容易踢高。可以追上丢掉的球重新控球，或按 R 回到禁区前。
+
+在[球员特写](https://lzehao63-svg.github.io/?v=18#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 时会显示预渲染视角。开启系统的减少动态效果时，跳过射门前的特写并关闭头发惯性。
 
 个人站的[档案](https://lzehao63-svg.github.io/#profile)、[生涯](https://lzehao63-svg.github.io/#career)、[项目](https://lzehao63-svg.github.io/#projects)和[能力](https://lzehao63-svg.github.io/#skills)均可直接进入。点击卡片、公司名、项目或雷达维度会同步切换球场视角。点击球场可以切换本节机位。使用左右键切换章节或调整瞄准位置，Esc 返回首页。
 
 ## 本地预览
 
-在 Node.js 24 中运行 `node --test tests/*.mjs` 检查转头、眨眼、呼吸、走跑、场地边界与毛发惯性。
+在 Node.js 24 中运行 `node --test tests/*.mjs` 检查转头、眨眼、呼吸、走跑、场地边界、毛发惯性、触球、变向、门将预判和回放。
 
 运行 `python3 -m http.server 8080` 后访问 [localhost:8080](http://localhost:8080/)。GitHub Pages 直接发布 main 分支根目录。所有运行依赖自托管，不需要安装 npm 包或配置密钥。
 
@@ -22,6 +32,8 @@
 | --- | --- |
 | `src/main.js` | 交互状态、转播图形、射门、回放和页面导航 |
 | `src/training.js`、`src/stride.js`、`src/stride-data.js` | 按键与摇杆、加减速、步态过渡及脚部接地 |
+| `src/attack.js` | 120 Hz 触球、滚动、空气阻力、门框与球网碰撞、扑救和回放采样 |
+| `src/scissors.js`、`src/finish.js` | 双踩单车、左右脚射门和脚部触球修正 |
 | `src/hair-springs.js`、`src/spring-joint.js` | 发根定位、分区弹簧和发梢约束 |
 | `src/match.js` | 多机位、落点、门将、人墙和球路模拟 |
 | `src/player.js`、`src/kit.js`、`src/head.js`、`src/eyewear.js`、`src/motion.js` | 球衣、骨骼、头部细节和动捕重定向 |
@@ -36,6 +48,8 @@
 ## 模型与动捕
 
 - [Mint · Footballer Character](https://mint.gg/free-3d-models/footballer-character) 以 CC0 1.0 发布。用于场上其他球员，以及主罚球员的球鞋和脚踝下段。
+- 参考并改编 [WebSoccer](https://github.com/markclausing/websoccer/tree/e3628948208c4c89c781e86068d20320169f9fe5) 的蓄力、水平速度与起球高度分离设计，结合射门距离计算出脚速度和飞行弧线。[MIT 许可](licenses/websoccer.txt)。
+- 双踩单车取自 shiratama008 的[公有领域真人示范](https://commons.wikimedia.org/wiki/File:Scissors_soccer.theora.ogv)。用 MediaPipe Pose Landmarker 提取脚步节奏，手工校正遮挡，针对角色骨架补足跨球高度、纵深与支撑脚位置。[Metrica Sports 比赛追踪数据](https://github.com/metrica-sports/sample-data/tree/master/data/Sample_Game_3)仅用于对照球员与球的间距，网页未分发原始视频或比赛数据。
 - [CMU Graphics Lab Motion Capture Database](https://github.com/una-dinosauria/cmu-mocap/tree/master/data/010) 的 10_06 和 10_03 组合为主罚动作。Bruce Hahne 转为 BVH，[使用说明](https://github.com/una-dinosauria/cmu-mocap/blob/master/READMEFIRST.txt#L170-L184)。本站使用经过重定向和触地修正的关节数据。
 - 自由跑动采用同一数据库的 [02_01 步行](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/002/02_01.bvh) 与 [09_01 跑步](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/009/09_01.bvh)，双脚承重时刻对齐后按移动距离推进步态。
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

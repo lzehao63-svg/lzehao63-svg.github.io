@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { photo } from './head.js?v=17';
+import { photo } from './head.js?v=18';
 
 // Keep both projections in bind space. Skinning moves the folds and lettering
 // with the torso. The original neural colour fills the underarms and sides.
