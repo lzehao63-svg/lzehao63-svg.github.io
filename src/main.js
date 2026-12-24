@@ -1,6 +1,6 @@
-import { icon } from './icons.js?v=14';
+import { icon } from './icons.js?v=15';
 
-import { chapter, labels, links, names, number } from './content.js?v=14';
+import { chapter, labels, links, names, number } from './content.js?v=15';
 import { setSound, soundMode, cue } from './audio.js';
 const $ = (s) => document.querySelector(s),
   all = (s) => Array.from(document.querySelectorAll(s));
@@ -257,7 +257,7 @@ function cameraLabel() {
   resetLens();
 }
 $('.backdrop').onclick = $('.lens').onclick = () => seeAngle(lens + 1);
-let wearing = true,
+let wearing = false,
   orbit = 0,
   rotation = 0,
   dragging = null;
@@ -485,7 +485,7 @@ function setStill(view) {
   if (el.dataset.variant !== variant) {
     el.dataset.current = view;
     el.dataset.variant = variant;
-    el.style.backgroundImage = 'url("./assets/angles/' + variant + '.webp?v=14")';
+    el.style.backgroundImage = 'url("./assets/angles/' + variant + '.webp?v=15")';
   }
 }
 function fallback() {
@@ -507,7 +507,7 @@ async function prepare() {
   if (pending) return;
   pending = (async () => {
     try {
-      const mod = await import('./match.js?v=14');
+      const mod = await import('./match.js?v=15');
       const test = document.createElement('canvas').getContext('webgl2');
       if (!test) return fallback();
       test.getExtension('WEBGL_lose_context')?.loseContext();

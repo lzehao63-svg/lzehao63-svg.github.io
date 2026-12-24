@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { photo } from './head.js?v=14';
+import { photo } from './head.js?v=15';
 
 // Keep both projections in bind space. Skinning moves the folds and lettering
 // with the torso. The original neural colour fills the underarms and sides.
@@ -223,6 +223,12 @@ export function crewNeck() {
   const path = new T.CatmullRomCurve3(points, true);
   const fabric = new T.TubeGeometry(path, 80, 0.0086, 12, true);
   group.add(new T.Mesh(fabric, new T.MeshStandardMaterial({ color: 0x151721, roughness: 0.77 })));
+  // The inside of the neckband sits in shadow between the collar and skin.
+  const inset = new T.TubeGeometry(path, 80, 0.012, 10, true);
+  const lining = new T.Mesh(inset, new T.MeshStandardMaterial({ color: 0x10121b, roughness: 0.91 }));
+  lining.scale.set(0.9, 1, 0.92);
+  lining.position.y = -0.006;
+  group.add(lining);
   const rim = new T.TubeGeometry(path, 80, 0.0022, 6, true);
   const stitch = new T.Mesh(rim, new T.MeshStandardMaterial({ color: 0xd9a752, roughness: 0.52 }));
   stitch.position.y = 0.0074;

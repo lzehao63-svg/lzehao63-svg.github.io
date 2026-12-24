@@ -1,5 +1,7 @@
+import { groom } from './groom.js?v=15';
+import { loadSkinDetail, skinPars, transmission } from './skin.js?v=15';
 import * as T from 'three';
-import { eyewear } from './eyewear.js?v=14';
+import { eyewear } from './eyewear.js?v=15';
 
 // Decimated TripoSR surface in metres relative to the head joint.
 // Rest positions, front UVs, sRGB + projection confidence and triangle indices.
@@ -29,84 +31,6 @@ export async function photo(name) {
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
-}
-
-// Reconstruct the locks from the actual crown surface. Each guide has its own
-// bend, direction of growth and highlight, with finer hairs off the silhouette.
-function groom(g, mobile) {
-  const { position: p, normal: n, scanColor: c } = g.attributes;
-  const roots = [],
-    v = [],
-    col = [],
-    indices = [];
-  const V = T.Vector3;
-  let seed = 457;
-  function rand() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  }
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i),
-      z = p.getZ(i),
-      x = p.getX(i);
-    if (
-      c.getX(i) < 0.28 &&
-      y > -0.043 &&
-      (z > 0 || y > 0.061 || (Math.abs(x) > 0.069 && y > 0)) &&
-      n.getY(i) > -0.56
-    )
-      roots.push(i);
-  }
-  const up = new V(0, 1, 0);
-  for (let k = 0; k < (mobile ? 510 : 1080); k++) {
-    const i = roots[Math.floor(rand() * roots.length)];
-    const r = new V().fromBufferAttribute(p, i);
-    const out = new V()
-      .fromBufferAttribute(n, i)
-      .lerp(new V(r.x, r.y - 0.043, r.z * 0.83).normalize(), 0.68)
-      .normalize();
-    const height = T.MathUtils.smoothstep(r.y, -0.02, 0.139);
-    const d = new V(r.x * 0.75 + 0.025 * Math.sin(110 * r.z), -0.124 + height * 0.095, r.z * 0.76 + 0.019);
-    d.addScaledVector(out, -d.dot(out)).normalize();
-    const side = new V().crossVectors(d, out).normalize();
-    const length = (0.015 + rand() * 0.016) * (0.65 + height * 0.74);
-    const amp = 0.002 + rand() * 0.005,
-      phase = rand() * Math.PI * 2;
-    const lift = (0.0022 + rand() * 0.0043) * (0.64 + height * 0.55);
-    const strands = mobile ? 3 : 5;
-    for (let j = 0; j < strands; j++) {
-      const l = length * (0.86 + 0.34 * rand()),
-        drift = 0.006 * (rand() - 0.5);
-      const w = (rand() - 0.5) * 0.004,
-        h = lift * (0.7 + 0.5 * rand()),
-        bend = rand() * 0.001;
-      const tone = 0.014 + rand() ** 4 * 0.056;
-      for (let m = 0; m <= 8; m++) {
-        const u = m / 8,
-          a = Math.sin(u * Math.PI);
-        const s = r
-          .clone()
-          .addScaledVector(d, l * u)
-          .addScaledVector(side, w * (1 - u) + drift * u + amp * a * Math.sin(4.3 * u + phase));
-        s.addScaledVector(out, -0.0023 + h * a - 0.004 * u * u + bend).addScaledVector(up, -0.004 * u * u);
-        const b = tone * (0.32 + 0.68 * a) + (0.007 + 0.018 * height) * a ** 4;
-        const index = v.length / 3;
-        v.push(s.x, s.y, s.z);
-        col.push(b, b * 0.77, b * 0.62);
-        if (m) indices.push(index - 1, index);
-      }
-    }
-  }
-  const strands = new T.BufferGeometry();
-  strands.setAttribute('position', new T.Float32BufferAttribute(v, 3));
-  strands.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-  strands.setIndex(indices);
-  const hair = new T.LineSegments(
-    strands,
-    new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.23, depthWrite: false }),
-  );
-  hair.name = 'Crown • strands';
-  return hair;
 }
 
 // Each lid follows the scanned orbital surface. First fit a patch in the
@@ -152,8 +76,8 @@ function eyelids(scan, map) {
       for (let x = 0; x <= 24; x++) {
         const t = x / 12 - 1;
         const u = center + sign * t * 57;
-        const top = 628.8 + 15.9 * t * t + 1.2 * t;
-        const bottom = 663.1 - 14.2 * t * t + 1.4 * t;
+        const top = 623.85 + 24.5 * t * t + 3.5 * t;
+        const bottom = 664.1 - 12.1 * t * t + 3.5 * t;
         const edge = upper ? top : bottom;
         const seam = bottom - (bottom - top) * 0.14 + (upper ? 0.55 : -0.55);
         const margin = upper ? -22 : 17;
@@ -205,11 +129,16 @@ function eyelids(scan, map) {
 }
 
 export async function customHead(mobile) {
-  const [data, front, back] = await Promise.all([
-    fetch(new URL('../assets/portrait14.bin', import.meta.url)).then((r) => r.arrayBuffer()),
+  const [data, front, back, skinMap, stroma] = await Promise.all([
+    fetch(new URL('../assets/portrait15.bin', import.meta.url)).then((r) => r.arrayBuffer()),
     photo('head'),
     photo('nape'),
+    loadSkinDetail(),
+    new T.TextureLoader().loadAsync(new URL('../assets/iris15.webp', import.meta.url).href),
   ]);
+  // Longitude and polar angle in a procedural eye atlas, sampled as linear data.
+  stroma.flipY = false;
+  stroma.wrapS = T.RepeatWrapping;
   const g = scan(data),
     mat = new T.MeshStandardMaterial({ roughness: 0.62 });
   const collar = new T.Matrix4();
@@ -219,9 +148,12 @@ export async function customHead(mobile) {
       look,
       collar: { value: collar },
       front: { value: front },
+      stroma: { value: stroma },
       back: { value: back },
+      uSkinDetailMap: { value: skinMap },
     });
-    const vary = 'varying vec3 hp; varying vec4 capture; varying vec2 scanUV;\n';
+    const vary =
+      'varying vec3 hp; varying vec3 localN; varying vec4 capture; varying vec2 scanUV; varying vec3 eyeLocal;\n';
     s.vertexShader =
       vary +
       'attribute vec4 scanColor; uniform mat4 collar; uniform vec3 look;\n' +
@@ -229,7 +161,8 @@ export async function customHead(mobile) {
         '#include <begin_vertex>',
         `
      #include <begin_vertex>
-     hp=position;capture=scanColor;scanUV=uv;
+     hp=position;localN=normal;capture=scanColor;scanUV=uv;
+     eyeLocal=(vec4(-(modelViewMatrix*vec4(position,1.)).xyz,0.)*modelViewMatrix).xyz;
      float lowerFace=smoothstep(.046,.084,-position.y)*smoothstep(.045,.085,-position.z);
      transformed.y-=look.z*.00097*lowerFace;
      transformed.z+=look.z*.00043*lowerFace;
@@ -239,7 +172,7 @@ export async function customHead(mobile) {
      float w = smoothstep(.072,.122,-position.y)*(1.-mandible);
      vec2 axis = position.xz - vec2(0.,.013);
      axis /= max(.025,length(axis));
-     float radius = .055 + .018*smoothstep(.090,.142,-position.y);
+     float radius = .055 + .011*smoothstep(.090,.142,-position.y);
      radius-=.034*smoothstep(.139,.15,-position.y);
      vec3 socket = vec3(radius*axis.x,position.y+.108+.014*axis.y*smoothstep(.082,.145,-position.y),radius*axis.y-.009);
      transformed = mix(transformed,(collar*vec4(socket,1.)).xyz,w);
@@ -247,7 +180,8 @@ export async function customHead(mobile) {
       );
     s.fragmentShader =
       vary +
-      `uniform sampler2D front,back;
+      `uniform sampler2D front,back,stroma;
+      ${skinPars}
       uniform vec3 look;
       vec2 randomPair(vec2 p){
         vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -275,10 +209,14 @@ export async function customHead(mobile) {
     vec2 ocular=vec2((px.x-(left?432.:685.))*(left?1.:-1.),px.y-646.);
     float eyeshell=(1.-smoothstep(.18,1.,length(ocular*vec2(.011,.020))))*smoothstep(.059,.077,-hp.z);
     float lidCurve=ocular.x/56.;
-    float upper=631.+14.*lidCurve*lidCurve+2.*lidCurve;
-    float lower=662.-10.*lidCurve*lidCurve+2.*lidCurve;
-    float aperture= (1.-smoothstep(.83,1.02,abs(lidCurve)))*smoothstep(upper-2.,upper+2.,px.y)*(1.-smoothstep(lower-1.,lower+2.,px.y))*smoothstep(.06,.077,-hp.z);
-    vec4 face=texture2D(front,scanUV);
+
+    // Use the reference eyelid tilt, with a slightly higher upper lid.
+    float upper=626.95+24.2*lidCurve*lidCurve+4.2*lidCurve+(left?.43:-.43)-look.y*.33;
+    float lower=661.7-9.*lidCurve*lidCurve+3.5*lidCurve;
+    float opening=smoothstep(.064,.081,-hp.z)*(1.-smoothstep(.88,1.02,abs(lidCurve)));
+    float aperture=opening*smoothstep(upper-2.2,upper+2.8,px.y)*(1.-smoothstep(lower-3.6,lower+1.65,px.y));
+    float lift=3.4*(1.-smoothstep(0.,1.,abs(lidCurve)))*(1.-smoothstep(0.,38.,abs(px.y-628.)))*eyeshell;
+    vec4 face=texture2D(front,scanUV+vec2(0.,lift/1428.));
     // Keep the rear projection inside the hairline as the camera orbits the ear.
     float temple=smoothstep(.046,.076,abs(hp.x))*(1.-smoothstep(.005,.061,hp.y));
     vec4 nape=texture2D(back,vec2(.5+hp.x*mix(4.13,3.12,temple),.503-hp.y*3.25));
@@ -286,20 +224,37 @@ export async function customHead(mobile) {
     float hair=(1.-smoothstep(.2,.55,capture.r))*(1.-smoothstep(.046,.081,-hp.z)*(1.-smoothstep(.017,.058,hp.y)));
     float weight=max(capture.a,smoothstep(.034,.071,-hp.z))*smoothstep(.43,.96,face.a);
     vec3 base=mix(baked,face.rgb,weight);
+    // Feather the projection at grazing angles to avoid a hard temple seam.
+    float feather = smoothstep(.048,.070,abs(hp.x))*(1.-smoothstep(-.073,-.053,hp.z));
+    base=mix(base,baked,.51*feather*(1.-hair));
     float rear=smoothstep(.002,.043,hp.z)*smoothstep(.50,.98,nape.a);
     base=mix(base,nape.rgb,rear*(.86+.14*hair));
+    float belowEar=smoothstep(.008,.018,hp.z)*smoothstep(.044,.058,abs(hp.x))*(1.-smoothstep(-.008,.009,hp.y));
+    float napeLine=smoothstep(-.041,-.026,hp.y+.13*(hp.z-.011));
+    float fade=belowEar*napeLine;
+    base=mix(base,vec3(.019,.011,.007),fade);
+    hair=max(hair,fade);
     float neck=smoothstep(.070,.126,-hp.y);
     float occlusion=mix(1.,.56,neck*(1.-smoothstep(.048,.084,-hp.z)));
     float lips=1.-smoothstep(.35,1.,length((px-vec2(561.,944.))/vec2(126.,45.)));
     float skin=(1.-hair)*(1.-eyeshell)*(1.-neck)*(1.-lips)*smoothstep(.10,.43,base.r);
     // Preserve fine albedo but keep broad illumination out of the colour map.
-    vec3 tones=mix(vec3(.794,.778,.77),vec3(1.15,.91,.75),hair);
+    float tissue=(1.-hair)*(1.-eyeshell)*smoothstep(.04,.20,base.r);
+    float zone=smoothstep(.041,.079,-hp.z)*smoothstep(.92,1.,face.a);
+    vec3 diffused=subdermal(face.rgb,scanUV);
+    base=mix(base,diffused,skin*zone*.95);
+    vec3 tones=mix(vec3(.783,.743,.726),vec3(1.15,.91,.75),hair);
     diffuseColor.rgb=base*tones*occlusion;
-    diffuseColor.rgb*=1.+.31*eyeshell+.31*lips;
+    diffuseColor.rgb*=1.+.24*eyeshell+.34*lips;
+    // Soft contact from the fringe above the brows and just below the nose.
+    float fringe=smoothstep(.023,.062,hp.y);
+    float nasal=length((hp.xy-vec2(0.,-.029))/vec2(.017,.009));
+    diffuseColor.rgb*=1.-zone*skin*(.27*fringe+.085*(1.-smoothstep(.25,1.,nasal)));
+    diffuseColor.rgb+=zone*lips*vec3(.027,.016,.007);
     // Keep natural shadow detail in the eyelids, brow, nostrils and lip line.
     float midface=smoothstep(.043,.078,-hp.z)*(1.-smoothstep(.043,.076,hp.y))*(1.-smoothstep(.081,.106,-hp.y));
     float soft=max(eyeshell,midface);
-    diffuseColor.rgb+=vec3(.026,.022,.018)*soft*(1.-smoothstep(.015,.23,base.r));
+    diffuseColor.rgb+=vec3(.017,.014,.011)*soft*(1.-smoothstep(.015,.23,base.r));
     diffuseColor.rgb+=vec3(.027,.0122,.0069)*hair;
     float browShade=smoothstep(.007,.038,hp.y)*(1.-smoothstep(.041,.073,hp.y))*smoothstep(.049,.091,-hp.z);
     diffuseColor.rgb*=1.-.055*browShade;
@@ -308,19 +263,18 @@ export async function customHead(mobile) {
     vec3 wet=dew(surface*178.,.40)+.52*dew(surface*432.+79.,.44);
     wet*=skin*(1.-smoothstep(.88,1.82,size));
     float water=wet.z;
-    vec2 pore=randomPair(floor(hp.xy*2200.+hp.z*472.))-.5;
-    pore*=1.-smoothstep(.67,1.2,size);
+
     vec2 specTiles=randomPair(floor(surface*748.))-.5;
     float forehead=1.-smoothstep(.7,1.,length((hp.xy-vec2(.0,.045))/vec2(.068,.026)));
     float nose=1.-smoothstep(.0,.021,abs(hp.x));
-    float sheen=skin*(.64+.22*forehead+.14*nose);
+    float sheen=skin*(.69+.17*forehead+.26*nose);
   `,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `
      #include <roughnessmap_fragment>
-     roughnessFactor=clamp(.64-.196*sheen+.092*hair-.11*lips-.21*water+specTiles.x*.021,.27,.79);
+     roughnessFactor=clamp(.62-.23*sheen+.12*hair-.18*lips-.28*water+specTiles.x*.042,.21,.81);
   `,
         )
         .replace(
@@ -330,13 +284,19 @@ export async function customHead(mobile) {
      // Microrelief remains in object space across the head turn.
      vec3 tangent=normalize(vec3(1.,0.,0.)-normal*normal.x);
      vec3 binorm=normalize(cross(normal,tangent));
-     vec2 perturb=vec2(-wet.x,wet.y)*.48+skin*(pore*.078+specTiles*.032);
+     vec2 perturb=vec2(-wet.x,wet.y)*.55+skin*specTiles*.021;
+     vec4 relief=skinMicro(hp,localN,normal,-vViewPosition);
+     float skinDetailCavityTerm=relief.w;
+     float amplitude=(.50-.14*forehead-.11*nose)*tissue*(1.-water);
+     normal=normalize(normal+relief.xyz*amplitude);
+     diffuseColor.rgb*=1.-tissue*(1.-relief.w)*.14;
      float strand=dot(base,vec3(.2126,.7152,.0722));
      vec2 grad=vec2(dFdx(strand),dFdy(strand));
      perturb+=clamp(grad*1.36,vec2(-.24),vec2(.24))*hair;
      normal=normalize(normal+tangent*perturb.x+binorm*perturb.y);
        `,
         )
+        .replace('#include <lights_fragment_end>', transmission)
         .replace(
           '#include <opaque_fragment>',
           `
@@ -348,48 +308,86 @@ export async function customHead(mobile) {
     float ear=smoothstep(.067,.081,abs(hp.x))*(1.-smoothstep(.009,.043,abs(hp.y+.007)));
     float wrap=clamp(.59+.34*normal.y-.47*normal.x,0.,1.);
     vec3 warm=diffuseColor.rgb*vec3(1.,.84,.8);
-    outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.48+.48*wrap),skin*.43);
-    outgoingLight+=warm*(.16+.17*ear+.105*(1.-wrap))*(1.-hair);
-    outgoingLight+=side*edge*(.20+.42*hair);
+    outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.44+.52*wrap),skin*.235);
+    outgoingLight+=warm*(.15+.195*ear+.115*(1.-wrap))*(1.-hair);
+    outgoingLight+=side*edge*(.12+.34*hair);
     float spec=pow(max(dot(normal,normalize(vec3(-.49,.43,.78))),0.),47.);
     float sheen2=pow(max(dot(normal,normalize(vec3(.67,.31,.58))),0.),39.);
     outgoingLight+=vec3(1.,.89,.76)*spec*(.036*sheen+.08*lips+.018*hair);
     outgoingLight+=vec3(.56,.75,1.)*sheen2*(.022*sheen+.04*lips+.043*hair);
     outgoingLight+=vec3(1.,.95,.85)*water*(.044+.6*spec+.58*sheen2);
-    // Light reflected by individual wet locks rather than a plastic cap.
-    float glintHair=smoothstep(.009,.083,strand);
-    outgoingLight=mix(outgoingLight,outgoingLight*(.70+.40*glintHair)+side*edge*(.09+.38*glintHair),hair);
+    outgoingLight=mix(outgoingLight,vec3(.019,.011,.008)+min(outgoingLight,vec3(.16))*.19,hair);
+    // Thin highlights from the overhead row travel across the damp cheek.
+    vec3 glance=reflect(-view,normal);
+    float lightBar=pow(max(0.,dot(glance,normalize(vec3(-.74,.54,.44)))),24.);
+    float coolBar=pow(max(0.,dot(glance,normalize(vec3(.87,.37,.32)))),36.);
+    float wetLobe=mix(.048,.20,water)*skin*skinDetailCavityTerm;
+    outgoingLight+=wetLobe*(vec3(1.,.89,.75)*lightBar+vec3(.52,.72,1.)*coolBar);
     // Keep the colour of the original eyelids and lips under the stadium key.
     float noseWing = 1.-smoothstep(.40,1.,length((px-vec2(559.,826.))/vec2(108.,46.)));
     float feature = clamp(.61*eyeshell+.65*lips+.26*noseWing,0.,1.)*midface;
-    vec3 fill = (.56+.24*wrap)*base+vec3(.032,.026,.025);
+    vec3 fill = (.56+.24*wrap)*base+vec3(.027,.021,.019);
     outgoingLight=mix(outgoingLight,fill,feature);
-    vec3 irisPos=vec3((ocular.x-1.)*(left?-1.:1.),-ocular.y-4.,0.);
-    irisPos.xy-=look.xy;
-    float d=length(irisPos.xy);
-    float irisMask=1.-smoothstep(22.6,26.4,d);
-    float angle=atan(irisPos.y,irisPos.x);
-    vec3 iris=vec3(.084,.034,.012)*(.84+.12*sin(angle*55.)+.08*cos(angle*79.))*(.67-.38*irisPos.y/24.);
-    iris*=1.-.62*smoothstep(17.,23.,d);
-    iris*=.12+.88*smoothstep(8.,11.,d);
-    vec3 eyeColor=mix(vec3(.205,.147,.13)*(.19+.81*max(0.,1.-abs(lidCurve))),iris,irisMask);
-    eyeColor*=.34+.43*smoothstep(upper,upper+17.,px.y);
-    vec2 lamp=irisPos.xy-vec2(-5.,4.)-normal.xy*5.;
-    float sparkle=exp(-dot(lamp,lamp)*.13)+exp(-dot(lamp+vec2(6.,-.7),lamp+vec2(6.,-.7))*.37)*.48;
-    eyeColor+=vec3(.22,.28,.34)*sparkle+vec3(.015,.017,.022)*smoothstep(-2.,9.,irisPos.y);
-    outgoingLight=mix(outgoingLight,eyeColor,aperture*.145);
-    outgoingLight+=aperture*vec3(.082,.095,.11)*sparkle;
-    float jawline=.089-.052*pow(min(1.,abs(hp.x)/.072),1.72);
+    // Give the iris its own focus instead of moving the photographed pupil.
+    if(eyeshell>.005 && abs(lidCurve)<1.14 && abs(ocular.y)<33.){
+      vec3 eyeDir=normalize(eyeLocal);
+      vec2 eyeToLens=vec2(-eyeDir.x,eyeDir.y);
+      vec2 sight=look.xy+vec2(7.1,3.3)*eyeToLens;
+      // Locate the pupil in the fitted orbital tangent plane. The scan UVs
+      // have uneven density near the lids, which would distort the limbus.
+      vec2 socket=left?vec2(29.87,15.46):vec2(-28.51,15.77);
+      vec2 keyPos=(hp.xy*1000.-socket)*vec2(-4.63,4.74)-sight;
+      vec2 lensPos=keyPos+eyeToLens*3.1;
+      float r=length(lensPos)/25.9;
+      float phi=atan(lensPos.y,lensPos.x+1.e-4)*.15915494+.5;
+      vec3 mapEye=textureLod(stroma,vec2(phi,.015+min(3.,r)*.141),1.35).rgb;
+      float ring=1.-smoothstep(.91,1.085,r);
+      float pupil=1.-smoothstep(.40,.50,r);
+      vec3 iris=vec3(.042,.023,.012)*(.43+.98*mapEye.b)*(.92-.65*clamp(lensPos.y/24.,-1.,1.));
+      iris=mix(vec3(.004,.003,.005),iris,smoothstep(.39,.52,r));
+      iris*=1.-.76*smoothstep(.79,.995,r);
+      iris+=vec3(.002,.0016,.0016);
+      float tarsus=px.y-upper;
+      float tear=lower-px.y;
+      float edgeEye=smoothstep(.5,1.,abs(lidCurve));
+      vec3 sclera=vec3(.219,.182,.166)*(.57+.38*mapEye.rgb);
+      sclera*=.96-.61*edgeEye;
+      sclera=mix(sclera,vec3(.11,.044,.033),smoothstep(.57,.93,lidCurve));
+      vec3 eyeball=mix(sclera,iris,ring);
+      eyeball*=.31+.69*smoothstep(0.,21.,tarsus);
+      eyeball*=1.-.40*edgeEye;
+      // A wet corneal interface reflecting two narrow banks of floodlights.
+      vec2 v=keyPos-eyeToLens*11.;
+      vec2 l=v-vec2(-6.5,4.45);
+      vec2 a=v-vec2(8.,2.9);
+      float line=exp(-dot(l,l*vec2(.099,.432)))*(.72+.28*cos(l.x*2.));
+      float lamps=.55*line+.20*exp(-dot(a,a*vec2(.14,.22)));
+      float sky=smoothstep(-6.,6.,v.y)*(.46+.54*pupil);
+      eyeball+=vec3(.013,.018,.023)*sky;
+      eyeball+=vec3(.79,.90,1.)*lamps;
+      float tearFilm=exp(-.39*(tear-1.)*(tear-1.))*(.016+.042*smoothstep(-.54,.84,lidCurve));
+      eyeball+=tearFilm*vec3(.9,.91,1.);
+      float lash=(1.-smoothstep(.75,4.,abs(tarsus+1.)))*opening;
+      outgoingLight*=1.-.47*lash;
+      outgoingLight=mix(outgoingLight,eyeball,aperture);
+    }
+    float jawline=.092-.052*pow(min(1.,abs(hp.x)/.072),1.72);
     float recess=(1.-smoothstep(.045,.087,-hp.z))*smoothstep(.0,.04,-hp.z)*smoothstep(jawline-.01,jawline+.008,-hp.y);
     outgoingLight*=1.-.22*recess;
     // Small local variation from the reference at the cheek. Keep the detail on the mesh.
-    float spot=length((px-vec2(330.,702.))/vec2(5.4,6.4));
-    outgoingLight*=1.-.47*(1.-smoothstep(.25,1.,spot))*midface;
+    // Damp the baked side reflection to keep the oblique cheek lit by the pitch.
+    float jawSide=smoothstep(.041,.055,abs(hp.x))*(1.-smoothstep(.058,.068,abs(hp.x)));
+    float sideY=1.-smoothstep(.016,.041,abs(hp.y+.016));
+    float sideZ=smoothstep(.018,.042,-hp.z)*(1.-smoothstep(.054,.072,-hp.z));
+    vec3 cheekLight=vec3(.385,.198,.12)*(.66+.39*wrap);
+    outgoingLight=mix(outgoingLight,cheekLight,.36*jawSide*sideY*sideZ*skin);
+    float spot=length((px-vec2(330.,702.))/vec2(6.3,7.9));
+    outgoingLight*=1.-.61*(1.-smoothstep(.25,1.,spot))*midface;
     // Ease the reflected fill into the throat below the jaw.
     float throat=smoothstep(.089,.109,-hp.y)*(1.-smoothstep(.043,.077,-hp.z));
     outgoingLight=mix(outgoingLight,base*vec3(.35,.33,.32)+.014,throat*.43);
-    float band=smoothstep(.121,.149,-hp.y);
-    outgoingLight*=1.-.38*band;
+    float band=smoothstep(.113,.141,-hp.y);
+    outgoingLight*=1.-.70*band;
     #include <opaque_fragment>
   `,
         );
@@ -423,11 +421,16 @@ export async function customHead(mobile) {
       lids.morphTargetInfluences[0] = shut;
     }
     look.value.set(
-      close ? 2.4 * Math.tanh(9 * Math.sin(t * 0.95)) - 0.7 : 0,
-      close ? 1.22 * Math.sin(t * 0.73) : 0,
+      close && !reduced.matches
+        ? 2.38 * Math.tanh(15 * Math.sin(timer * 1.26 + 0.3)) - 1.33 + 0.37 * Math.sin(timer * 14.2)
+        : 0,
+      close && !reduced.matches
+        ? 0.81 * Math.tanh(20 * Math.sin(timer * 1.26 + 0.38)) + 0.21 * Math.sin(timer * 9.2)
+        : 0,
       Math.sin(t * 2.18),
     );
 
+    head.userData.groom.userData.follow(t, head.parent.quaternion, close || view === 'back', reduced.matches);
     neck.updateMatrix();
     head.parent.updateMatrix();
     head.updateMatrix();
