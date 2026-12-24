@@ -24,8 +24,8 @@ const jobs = [
     ['三六零 · 纳米 AI', '360 · Nami AI'],
     ['产品经理', 'Product Manager'],
     [
-      '负责多人创作任务的产品方案，协调研发、运营与客服推进版本交付。高峰期用户最怕丢进度，我把批量提交、后台执行和完成通知放在同一版解决。',
-      'I designed collaborative creation flows and worked with engineering, operations and support on releases. To keep work safe through busy queues, we shipped batch submission, background processing and completion alerts together.',
+      '设计多人共享蜂群任务的初版方案，协调研发、运营与客服推进版本交付。高峰期用户最怕丢进度，我把批量提交、后台执行和完成通知放在同一版解决。',
+      'I proposed shared agent tasks and worked with engineering, operations and support on releases. To keep work safe through busy queues, we shipped batch submission, background processing and completion alerts together.',
     ],
     [0],
   ],
@@ -43,18 +43,18 @@ const jobs = [
 const projects = [
   [
     ['纳米 AI', 'Nami AI'],
-    ['多人协作创作', 'Collaborative creation'],
+    ['批量修图与后台处理', 'Batch photo processing'],
     [
-      '一支视频有脚本、分镜、配音和剪辑。几个人在同一条对话里接力，一次返工就可能让下游拿错稿。',
-      'A single chat gets messy when a writer, storyboard artist, narrator and editor work in parallel. One revision can send an old draft downstream.',
+      '穿搭博主拍好整组照片，却得逐张提交。高峰期排队时，用户还要守着页面等结果。',
+      'Fashion creators worked in sets, but had to submit one photo at a time and wait through peak-hour queues.',
     ],
     [
-      '我把每个镜头依赖的脚本和素材列清楚，让文案与备图并行。等创作者确认脚本和风格，再触发耗时的生成任务。',
-      'I mapped the scripts and assets each shot depends on. Writing and asset preparation could happen in parallel, with an explicit creative sign-off before costly generation.',
+      '我建议暂缓抠图优化，把批量上传排进当期版本。和研发一起推进高峰期扩容，让用户能查看进度，完成后收到通知。',
+      'I prioritized batch uploads ahead of cutout refinements and worked with engineering on peak scaling, progress and completion alerts.',
     ],
     [
-      '团队可以分头推进，用户提交整批任务后可以离开，收到通知再回来取结果。',
-      'Contributors can work independently. Users can submit a batch, leave the queue and return when the results are ready.',
+      '修图体验迭代后，单张图片平均处理时间从 4 分钟缩短到 2 分钟，页面跳出率降至 35.4%。',
+      'After the editing updates, average processing time fell from 4 to 2 minutes per image and bounce rate fell to 35.4%.',
     ],
   ],
   [
@@ -110,8 +110,8 @@ const skills = [
   [
     ['产品判断', 'Strategy'],
     [
-      '先找出用户最昂贵的一次错误，再决定第一版要替他挡住哪一步。视频生成前的脚本确认，就是为了减少整批重做。',
-      'I prioritize the most expensive user mistake. Approving a script before generation can save a whole batch from being remade.',
+      '版本时间有限时，我会比较问题影响多少用户、每次浪费多少时间。整组照片都得重复提交，所以我建议优先解决批量上传。',
+      'I weigh reach and time lost per task. Repeated uploads affected every photo in a set, so I prioritized batch submission.',
     ],
     0,
   ],

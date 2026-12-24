@@ -79,10 +79,8 @@
 .signalTitle,
 .trendTitle,
 .params > div,
-.bin h3,
 .analysis h3,
 .spec h3,
-.takeRow,
 .channels,
 .channels > div,
 .articleEdit aside h3,
@@ -107,8 +105,7 @@
   gap: 0.84em;
 }
 .appName i,
-.readout i,
-.takeRow i {
+.readout i {
   display: grid;
   place-items: center;
 }
@@ -172,7 +169,6 @@
   opacity: 0.56;
 }
 .steps span,
-.takeRow,
 .outline > div {
   transition:
     color 0.16s,
@@ -213,7 +209,6 @@
   height: 100%;
   transform-origin: left;
 }
-.cutRoom,
 .plant,
 .blueprint,
 .articleEdit {
@@ -221,21 +216,7 @@
   inset: 0;
   display: grid;
 }
-.cutRoom {
-  padding: 2.45vh var(--gap);
-  background: radial-gradient(ellipse 75% 85% at 70% 19%, #30274b, transparent), #181723;
-  gap: 2.1vh 2vw;
-  grid-template-rows: minmax(0, 1fr) 20vh;
-  grid-template-columns: 26% minmax(0, 1fr);
-  grid-template-areas: 'bin canvas' 'track track';
-}
-.viewfinder,
-.rawCut,
-.still,
-.films > div,
-.trackSound,
 .plot,
-.clips,
 .trend,
 .blueCanvas,
 .plantScene,
@@ -243,82 +224,6 @@
   position: relative;
   overflow: hidden;
 }
-.viewfinder {
-  grid-area: canvas;
-  background: #06060a;
-  border-radius: 0.76em;
-  box-shadow: 0 0 0 1px var(--hair);
-}
-.rawCut,
-.rawCut img,
-.rawCut video,
-.cropMarks {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.rawCut img,
-.rawCut video {
-  opacity: 0;
-}
-.rawCut:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg, #06061082, transparent 31%, transparent 76%, #06061375);
-}
-.cropMarks {
-  inset: 5% 3%;
-  width: 94%;
-  height: 90%;
-  border: 1px solid #ffffff3d;
-  mask:
-    linear-gradient(90deg, #000 2.6%, transparent 2.6% 97.4%, #000 97.4%) intersect,
-    linear-gradient(#000 6%, transparent 6% 94%, #000 94%);
-}
-.takeNo,
-.tc {
-  font: var(--small) var(--mono);
-  position: absolute;
-  color: #fff;
-  text-shadow: 0 1px 5px #000;
-}
-.takeNo {
-  top: 9%;
-  left: 5%;
-}
-.tc {
-  right: 5%;
-  bottom: 9%;
-}
-.shotCopy {
-  position: absolute;
-  left: 6%;
-  top: 47%;
-  font-weight: 800;
-  font-size: clamp(26px, min(4vw, 7vh), 96px);
-  letter-spacing: -0.06em;
-  line-height: 1;
-  text-transform: uppercase;
-  transform: skew(-7deg);
-  text-shadow: 0 4px 24px #000;
-}
-.shotCopy small {
-  display: block;
-  margin-top: 1.1em;
-  font: var(--small) var(--mono);
-  letter-spacing: 0.2em;
-  color: #ffdf93;
-}
-.bin {
-  grid-area: bin;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 1.25vh;
-}
-.bin h3,
 .analysis h3,
 .spec h3,
 .articleEdit aside h3 {
@@ -326,127 +231,19 @@
   gap: 0.65em;
   font-weight: 560;
 }
-.bin h3 .icon,
 .analysis h3 .icon,
 .spec h3 .icon,
 .articleEdit aside h3 .icon {
   color: var(--brand);
 }
-.bin h3 small {
-  margin-left: auto;
-  color: var(--brand);
-  font: var(--small) var(--mono);
-}
-.takes {
-  display: grid;
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 1.12vh;
-}
-.takeRow {
-  padding: 0.63vh 0.72em 0.63vh 0.37vw;
-  border: 1px solid var(--hair);
-  border-radius: 0.65em;
-  gap: 1em;
-  color: var(--muted);
-  background: #242332;
-}
-.takeRow.on {
-  background: #352c50;
-  box-shadow: inset 0 0 0 1.35px var(--brand);
-  color: var(--fg);
-}
-.takeRow i {
-  margin-left: auto;
-  opacity: var(--check);
-  color: #80e7c1;
-}
-.still {
-  width: 36%;
-  height: 100%;
-  flex-shrink: 0;
-  border-radius: 0.4em;
-  background: center / cover;
-  opacity: calc(0.53 + 0.47 * var(--g));
-}
-.still b {
-  position: absolute;
-  left: 0.22em;
-  bottom: 0.16em;
-  background: #10111bad;
-  color: #fff;
-  font: var(--small) var(--mono);
-  padding: 0.06em 0.28em;
-  border-radius: 0.23em;
-}
-.shotName small,
-.shotName strong,
 .readout small,
 .readout b {
   display: block;
 }
-.shotName small,
 .readout small {
   margin-top: 0.2em;
   font-size: var(--small);
   color: var(--muted);
-}
-.editTrack {
-  grid-area: track;
-  border-top: 1px solid var(--hair);
-  padding-top: 1.35vh;
-}
-.clips {
-  display: grid;
-  grid-template-rows: 3.4vh 1fr 5.1vh;
-  height: 100%;
-  gap: 0.6vh;
-}
-.ruler {
-  position: relative;
-  font: var(--small) var(--mono);
-  color: var(--muted);
-}
-.ruler span {
-  position: absolute;
-  top: -0.05em;
-}
-.ruler:after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 0.6vh;
-  background: repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 1.155%);
-  opacity: 0.46;
-}
-.films {
-  display: flex;
-  gap: 0.27vw;
-}
-.films > div,
-.trackSound {
-  background: #302c47;
-  border-radius: 0.34em;
-}
-.films > div:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--image) left center/auto 100% repeat-x;
-  opacity: calc(0.15 + var(--ready) * 0.7);
-  mask-image: linear-gradient(to right, #000 30%, #000a);
-}
-.films .on {
-  outline: 2px solid var(--brand);
-  outline-offset: -2px;
-}
-.films span {
-  position: relative;
-  background: #121122c9;
-  left: 0.35em;
-  top: 0.4em;
-  border-radius: 0.25em;
-  padding: 0.13em 0.45em;
-  font-size: var(--small);
 }
 .soundGraph {
   width: 100%;
@@ -456,7 +253,6 @@
   stroke-width: 1.38;
   display: block;
 }
-.needle,
 .trace {
   position: absolute;
   height: 100%;
@@ -464,16 +260,6 @@
   width: 2px;
   background: #ffdc95;
   box-shadow: 0 0 8px #0005;
-}
-.needle:before {
-  content: '';
-  position: absolute;
-  left: -0.4em;
-  top: 0;
-  width: 0.9em;
-  height: 1.05em;
-  clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
-  background: inherit;
 }
 .plant,
 .blueprint {
@@ -783,16 +569,6 @@
   .sheet {
     width: min(79%, 108vh);
   }
-  .viewfinder .rawCut img,
-  .viewfinder .rawCut video {
-    object-fit: contain;
-  }
-  .viewfinder {
-    background: #0d0c15;
-  }
-  .cutRoom {
-    grid-template-columns: min(27%, 52vh) 1fr;
-  }
 }
 @media (max-aspect-ratio: 5/4) {
   .decision {
@@ -800,15 +576,6 @@
   }
   .steps {
     gap: 0.3em;
-  }
-  .takeRow {
-    gap: 0.45em;
-  }
-  .takeRow i {
-    font-size: 0.8em;
-  }
-  .bin .still {
-    width: 32%;
   }
   .params strong {
     font-size: 1.15em;
@@ -866,86 +633,6 @@
     line-height: 1.55;
     font-size: min(3.64vw, 2.02dvh);
     min-height: 4.65em;
-  }
-  .cutRoom {
-    grid-template-areas: 'canvas' 'bin' 'track';
-    grid-template-columns: 100%;
-    grid-template-rows: minmax(0, 1fr) 20dvh 18.5dvh;
-    gap: 2dvh;
-    padding: 2.3dvh var(--gap);
-  }
-  .rawCut img,
-  .rawCut video {
-    object-fit: cover;
-    object-position: 52% 50%;
-  }
-  .shotCopy {
-    font-size: 7.6vw;
-    top: 56%;
-  }
-  .shotCopy small {
-    margin-top: 0.55em;
-  }
-  .takeNo,
-  .tc {
-    font-size: 0.72em;
-  }
-  .bin {
-    gap: 1dvh;
-  }
-  .takes {
-    grid-template-rows: 1fr;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1.65vw;
-  }
-  .takeRow {
-    position: relative;
-    flex-direction: column;
-    justify-content: space-evenly;
-    gap: 0.3em;
-    padding: 1.2vw 1.2vw 1.7vw;
-  }
-  .bin .still {
-    width: 100%;
-    height: auto;
-    flex: 1;
-  }
-  .bin .still b {
-    font-size: 0.66em;
-  }
-  .takeRow i {
-    position: absolute;
-    right: 2vw;
-    top: 2vw;
-    background: #142b26bd;
-    border-radius: 50%;
-    padding: 0.1em;
-  }
-  .takeRow strong {
-    font-weight: 550;
-    font-size: 0.88em;
-  }
-  .shotName small {
-    display: none;
-  }
-  .clips {
-    grid-template-rows: 3.4dvh 1fr 5dvh;
-  }
-  .ruler span {
-    font-size: 0.86em;
-  }
-  .ruler span:last-child {
-    transform: translateX(-25%);
-  }
-  .films {
-    gap: 0.75vw;
-  }
-  .films span {
-    font-size: 0.77em;
-    padding: 0.1em 0.24em;
-  }
-  .films > div:before {
-    background-position: center;
   }
   .soundGraph {
     stroke-width: 1.9;
@@ -1123,9 +810,6 @@
   :lang(en) .channels {
     font-size: 0.68em;
   }
-  :lang(en) .takeRow strong {
-    font-size: 0.77em;
-  }
   :lang(en) .appName h2 {
     font-size: 1.08em;
   }
@@ -1146,21 +830,8 @@
     font-size: min(2.64vh, 1.6vw);
     line-height: 1.43;
   }
-  .shotName small,
   .channels {
     display: none;
-  }
-  .clips {
-    grid-template-rows: 4dvh 1fr 4.8dvh;
-  }
-  .still b {
-    font-size: 0.85em;
-  }
-  .shotName strong {
-    font-size: 0.93em;
-  }
-  .shotCopy {
-    font-size: 5.26dvh;
   }
   .articleEdit aside p {
     display: none;
@@ -1185,15 +856,6 @@
   .params > div {
     padding: 1.16dvh 0;
   }
-  .ruler span {
-    font-size: 2.3dvh;
-  }
-  .ruler:after {
-    height: 0.36dvh;
-  }
-  .takeRow {
-    padding: 0.42dvh 0.65em 0.42dvh 0.4vw;
-  }
   .analysis {
     gap: 1.7dvh;
   }
@@ -1202,18 +864,8 @@
   }
 }
 @media (max-height: 700px) and (max-aspect-ratio: 19/20) {
-  .takeRow {
-    padding: 1.1vw;
-  }
   .product {
     grid-template-rows: 8dvh minmax(0, 1fr) max(18.5dvh, 103px);
-  }
-  .viewfinder .shotCopy {
-    font-size: 6.25vw;
-    top: 43%;
-  }
-  .cutRoom {
-    grid-template-rows: 1fr 19dvh 18dvh;
   }
   .articleEdit .prose {
     line-height: 1.5;
@@ -1250,9 +902,6 @@
   }
   .playByPlay {
     gap: 1vw;
-  }
-  .takeRow {
-    gap: 0.35em;
   }
   .readout i {
     display: none;

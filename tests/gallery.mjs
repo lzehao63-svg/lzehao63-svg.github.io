@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { beat, works, stride, end, finishAt, anchors } from '../src/sequence.js';
@@ -44,11 +45,24 @@ test('Both ends of each shared-element transition use the same clock', () => {
     assert.equal(signal.split('L').length, 461);
   }
 });
-test('The four illustrated demos are bilingual and do not need clicks', () => {
+test('The four screen walkthroughs are bilingual and do not need clicks', () => {
   for (const en of [0, 1]) {
     const html = screens(en);
     assert.equal((html.match(/class="project"/g) || []).length, 4);
-    assert.equal((html.match(en ? /UI demo/g : /界面演示/g) || []).length, 4);
+    for (const name of ['evidence', 'outcome', 'decision', 'sources']) {
+      assert.equal((html.match(new RegExp(`class="${name}"`, 'g')) || []).length, 4);
+    }
+    assert.doesNotMatch(html, /viewfinder|分镜|配音|剪辑|storyboard|<video/i);
+    for (const result of ['−50%', '−29.7%', '−37.5%', '+8', '35.4%', '26%']) assert.ok(html.includes(result));
+    const captures = new Set(
+      [...html.matchAll(/(?:src|srcset)="(\.\/assets\/work\/[^"]+)"/g)].map((m) => m[1]),
+    );
+    assert.equal(captures.size, 27);
+    for (const file of captures) assert.ok(existsSync(new URL('../' + file, import.meta.url)), file);
+    assert.doesNotMatch(
+      html.replaceAll('xmlns="http://www.w3.org/2000/svg"', ''),
+      /https?:|blob:|file:|\/Users\//,
+    );
     assert.doesNotMatch(html, /<button|<a |onclick=|undefined/);
   }
 });

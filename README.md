@@ -9,14 +9,16 @@
 1. 从背号转到[球星卡](https://lzehao63-svg.github.io/#profile)和[能力雷达](https://lzehao63-svg.github.io/#skills)。
 2. [转会记录](https://lzehao63-svg.github.io/#career)按入职顺序展示北京笔尖未来、三六零、至优进化。
 3. 追球镜头在门前减速。球网的波纹和四件作品从撞网点散开，随后停在纳米 AI。期间继续向下滑也会从第一件作品开始浏览。
-4. [作品集](https://lzehao63-svg.github.io/?v=22#projects)中的界面随滚动展开至全屏。前后滚动可查看操作和结果，最后一张配图展开为终场封面。演示采用重绘界面、示例波形和演示零件，不接入客户系统。
+4. [作品集](https://lzehao63-svg.github.io/?v=23#projects)随下滑铺满屏幕。每段先在真实产品截图中定位操作，再切到可逆的流程或原理演示。画面下方同步交代用户问题、版本决策和项目结果。
 
-| 作品 | 下滑时的变化 |
-| --- | --- |
-| [纳米 AI](https://lzehao63-svg.github.io/?v=22#nami) | 从脚本到四个分镜，时间线联动球场画面。音轨接到设备波形。 |
-| [设备健康平台](https://lzehao63-svg.github.io/?v=22#mill) | 对比整机振动趋势和局部冲击，定位到出料端轴承。外圈过渡为图纸。 |
-| [机械 CAD](https://lzehao63-svg.github.io/?v=22#cad) | 中心孔从 Ø40 变为 Ø56，俯视图和剖面同步变化，保留 H7 公差。 |
-| [笔墨写作](https://lzehao63-svg.github.io/?v=22#bimo) | 提纲逐段扩写为随笔，单独重写触球段落，保留其余文字。 |
+| 作品 | 实屏与演示 | 结果与比较口径 |
+| --- | --- | --- |
+| [纳米 AI](https://lzehao63-svg.github.io/?v=23#nami) | 从批量编辑入口进入组图任务，查看异步处理和完成通知。 | 修图体验迭代后，单张平均处理时间由 4 分钟缩短到 2 分钟。 |
+| [设备健康平台](https://lzehao63-svg.github.io/?v=23#mill) | 选择测点，回看预警，区分历史实测与预测。动画演示轴承冲击。 | 在历史实测回放中，对比沿用最近读数的基线，次日振速预测的平均绝对误差降低 29.7%。 |
+| [机械 CAD](https://lzehao63-svg.github.io/?v=23#cad) | 对照 PDF 和回读的 DWG，滑动查看差异。动画演示法兰孔径联动。 | 在另一次轴向尺寸修改验证中，人工复核从 24 项减到 15 项。 |
+| [笔墨写作](https://lzehao63-svg.github.io/?v=23#bimo) | 查看提纲、扩写与改写工具，再看随笔如何仅重写选中段落。 | 产品迭代期次日留存从 18% 升至 26%，按版本统计。 |
+
+纳米 AI 界面节选自 [360 社区的 2025 年客户端更新记录](https://bbs.360.cn/thread-16155147-1-1.html)。[笔墨写作](https://www.bimoxiezuo.com/assistant?classify=3)使用当前公开编辑器与示例文稿。设备监测和 CAD 使用原项目前端，在隔离环境中分别载入模拟信号和自绘零件。截图只作项目说明，权利归各自权利人。演示不访问业务系统，也不包含客户原图、实测明细和内部接口。
 
 英文入口为 [English](https://lzehao63-svg.github.io/?lang=en)。开启系统的减少动态效果时，主线改用静态机位，关闭自动播放、雨丝、卡面倾斜与粒子爆发。默认使用 Three.js 实时演算。缺少图形加速或直接从射门进入且模型尚未就绪时，使用同场景预先渲染的横屏或竖屏无声片段。比分、球网光效和作品仍由页面实时生成。
 
@@ -49,7 +51,7 @@
 | `src/story.js`、`src/sequence.js` | 原生滚动、镜头轨道、球网落点与章节切换 |
 | `src/take.js`、`src/replay.js` | 射门时间曲线、跨越检测与无硬件加速时的播放同步 |
 | `src/programme.js`、`src/badge.js`、`src/studio.js`、`src/effect.js` | 中英文履历、球星卡、撞网预览与进球转场 |
-| `src/gallery.js`、`src/products.js`、`gallery.css` | 全屏作品、滚动时间轴、共享元素过渡与窄屏布局 |
+| `src/gallery.js`、`src/products.js`、`src/evidence.js`、`gallery.css`、`evidence.css` | 全屏作品、滚动时间轴、共享元素过渡与窄屏布局 |
 | `src/mill.js`、`src/drawing.js` | 球磨机轴承定位和法兰参数联动 |
 | `src/main.js` | 交互状态、转播图形、射门、回放和页面导航 |
 | `src/training.js`、`src/stride.js`、`src/stride-data.js` | 按键与摇杆、加减速、步态过渡及脚部接地 |

@@ -4,7 +4,7 @@
 export const contact = 7.62,
   impact = 8.54,
   works = 9.33,
-  stride = 3.6;
+  stride = 4.6;
 export const finishAt = works + 4 * stride,
   end = finishAt + 0.92;
 export const anchors = {

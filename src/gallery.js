@@ -1,5 +1,5 @@
-import { fade, mix, works, stride, finishAt, fraction } from './sequence.js?v=22';
-import { updateProduct, wave } from './products.js?v=22';
+import { fade, mix, works, stride, finishAt, fraction } from './sequence.js?v=23';
+import { updateProduct, wave } from './products.js?v=23';
 
 // The panel travels as a single surface. Keep its live UI at viewport
 // resolution so type and technical drawings are still sharp at 1:1.
@@ -34,8 +34,8 @@ function bridge(canvas, a, b, i, u) {
   const flare = Math.sin(Math.PI * u);
   const small = w < h;
   if (i === 0) {
-    // Carry the audio trace into the sensor monitor, vertex for vertex.
-    const src = box(a, '.soundGraph'),
+    // The batch progress bar opens into the sensor trace.
+    const src = box(a, '.batchProgress'),
       dst = box(b, '.soundGraph');
     const x = mix(src.left, dst.left, u),
       y = mix(src.top + src.height * 0.5, dst.top + dst.height * 0.5, u) - flare * h * (small ? 0.15 : 0.214);

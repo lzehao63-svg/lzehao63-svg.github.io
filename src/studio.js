@@ -24,34 +24,6 @@ const end = 'text-anchor="end"',
 const point = (x, y, r, a) => [x + Math.cos(a) * r, y + Math.sin(a) * r];
 const layers = (id, c) =>
   `<pattern id="${id}" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M0 26V0H26" stroke="${c}" opacity=".16" fill="none"/></pattern>`;
-function editor(T, id) {
-  const imgs = ['back', 'run', 'boot', 'net'];
-  const shot = (k, x, y, w, h) =>
-    `<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" href="./assets/angles/${imgs[k]}.webp"/>`;
-  return `<defs><clipPath id="${id}-out">${rect(294, 90, 468, 231, 'white', 7)}</clipPath></defs>
- ${many(
-   3,
-   (i) => `<g transform="translate(38 ${100 + i * 75})">
- ${rect(0, 0, 185, 60, '#202331', 7, 'stroke="#ffffff20"')}
- ${ico(15, 17, ['Layers3', 'Aperture', 'AudioLines'][i], 26, ['#bbacff', '#8bbff7', '#f5bd88'][i])}
- ${txt(55, 39, [T('脚本', 'Script'), T('分镜', 'Shots'), T('配音', 'Voice')][i], 23)}
- ${ico(145, 18, 'Check', 22, '#85dcbe')}
- ${line(`M185 30C235 30 206 ${105 - i * 75} 256 ${105 - i * 75}`, '#a697e3', 1.75)}
- ${circle(185, 30, 4, '#c7b5ff')}</g>`,
- )}
- <g clip-path="url(#${id}-out)">${imgs.map((_, i) => `<g data-photo="${i}" opacity="${i === 1 ? 1 : 0}">${shot(i, 294, 90, 468, 231)}</g>`).join('')}
- ${line('M313 131V109H336M723 109H744V131M744 281V302H723M336 302H313V281', '#fff9', 1.9)}</g>
- ${circle(294, 205, 5, '#d8c4ff')}
- ${line('M38 343H762', '#ffffff28')}
- ${many(73, (i) => line(`M${38 + i * 10} 350v${i % 6 ? 5 : 10}`, '#979aa7'))}
- ${many(4, (i) => shot(i, 38 + 182 * i, 368, 178, 64))}
- ${rect(38, 440, 724, 35, '#302c45', 4)}
- ${many(180, (i) => {
-   const d = 2 + Math.abs(Math.sin(i * 0.41) * Math.cos(i * 1.6)) * 11;
-   return line(`M${42 + i * 4} ${457 - d}v${2 * d}`, '#af9fe4', 2);
- })}
- <g data-playhead><path d="M-10 346H10V356L0 366L-10 356Z" fill="#f8d18c"/>${line('M0 352V481', '#f8d18c', 2.5)}</g>`;
-}
 function bearing(T, id) {
   const steel = `url(#${id}-steel)`,
     shadow = `url(#${id}-shade)`,
@@ -167,7 +139,7 @@ function artwork(index, lang = 0) {
   const T = (a, b) => (lang === 1 || lang === 'en' ? b : a),
     id = 'lz-studio-' + ++count;
   const title = [
-    T('协作剪辑', 'Shared timeline'),
+    null,
     T('轴承监测', 'Bearing monitor'),
     T('参数联动', 'Linked dimensions'),
     T('分段扩写', 'Section drafting'),
@@ -177,7 +149,7 @@ function artwork(index, lang = 0) {
  ${rect(0, 0, 800, 67, '#ffffff09')}${line('M0 67H800', '#ffffff24')}
  ${ico(35, 19, ['Aperture', 'AudioLines', 'Layers3', 'Waypoints'][index], 29)}
  ${txt(83, 43, title, 24, '#eceae6', bold)}${txt(761, 42, T('界面示意', 'UI CONCEPT'), 19, '#adb4bc', end)}
- ${[editor, bearing, cad, draft][index](T, id)}</svg></div>`;
+ ${[null, bearing, cad, draft][index](T, id)}</svg></div>`;
 }
 function scrubArt(element, t) {
   const type = +element.dataset.studio;
@@ -185,12 +157,7 @@ function scrubArt(element, t) {
     p = Math.min(1, Math.max(0, (f - 0.12) / 0.72));
   const at = (s) => element.querySelector(s);
   const each = (s, fn) => element.querySelectorAll(s).forEach(fn);
-  if (type === 0) {
-    at('[data-playhead]').setAttribute('transform', `translate(${47 + 704 * p} 0)`);
-    each('[data-photo]', (e, i) =>
-      e.setAttribute('opacity', i === 0 ? 1 : Math.max(0, Math.min(1, (p * 4 - i + 0.055) / 0.11))),
-    );
-  } else if (type === 1) {
+  if (type === 1) {
     at('[data-balls]').setAttribute('transform', `rotate(${f * 86})`);
     at('[data-playhead]').setAttribute('transform', `translate(${98 + p * 592} 0)`);
   } else if (type === 2) {

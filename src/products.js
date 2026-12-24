@@ -1,5 +1,6 @@
+import { record, reveal } from './evidence.js?v=23';
 import { icon } from './icons.js?v=18';
-import { fade, fraction, clip, mix } from './sequence.js?v=22';
+import { fade, fraction, mix } from './sequence.js?v=23';
 import { mill, updateMill } from './mill.js?v=22';
 import { drawing, updateDrawing } from './drawing.js?v=22';
 
@@ -7,185 +8,131 @@ const at = (root, s) => root.querySelector(s);
 const list = (root, s, fn) => root.querySelectorAll(s).forEach(fn);
 const each = (items, fn) => items.map(fn).join('');
 const col = ['Aperture', 'AudioLines', 'Layers3', 'Waypoints'];
-const covers = ['kick-wide', 'angles/boot', 'angles/chase', 'angles/net'];
-const shots = [0, 1.8, 2.49, 3.37, 4.33];
-const tcode = (s) => '00:0' + Math.floor(s) + '.' + String(Math.floor(s * 100) % 100).padStart(2, '0');
-const indexOf = (p) => (p < 0.32 ? 0 : p < 0.65 ? 1 : 2);
-
 function cases(en) {
   const T = (a, b) => (en ? b : a);
   return [
     [
       T('纳米 AI', 'Nami AI'),
-      T('第 90 分钟', 'The 90th minute'),
-      T(['拆分脚本', '协作分镜', '合成预览'], ['Script', 'Storyboard', 'Preview']),
+      T('批量修图', 'Batch photos'),
+      T(['重复提交', '版本取舍', '异步交付'], ['Friction', 'Scope', 'Rollout']),
       T(
         [
-          '我把任意球脚本拆成独立镜头，给每段画面和配音分配同一个镜头号。',
-          '脚本、分镜和配音可以并行制作。修改一个镜头，只更新和它关联的素材。',
-          '确认分镜后，整批任务转到后台合成。成片就绪后，创作者可以直接回看。',
+          '穿搭博主一次要处理整组照片，却得逐张提交。高峰期排队时，用户还得守着页面等结果。',
+          '我和研发、运营、客服核对高频反馈，推动团队把抠图优化延到下一版，先交付批量上传。',
+          '我推动研发用异步队列处理整组照片，高峰时自动扩容。用户能查看进度，也能离开页面等完成通知。',
+          '修图体验迭代后，单张图片平均处理时间从 4 分钟缩短到 2 分钟，页面跳出率降至 35.4%。',
         ],
         [
-          'I split the free kick into shots and linked each visual and voice track by shot ID.',
-          'The team can work in parallel. Editing one shot only affects the assets linked to it.',
-          'After sign-off, the batch renders in the background. The team can review the completed cut.',
+          'Fashion creators worked in sets but submitted one photo at a time. At peak hours they had to stay on the page.',
+          'I reviewed feedback with support, operations and engineering. I proposed shipping batch upload before refining cutouts.',
+          'We shipped an asynchronous queue with peak scaling, visible progress and a notification when the batch finished.',
+          'After the editing updates, average processing time fell from 4 to 2 minutes per image. Bounce rate fell to 35.4%.',
         ],
       ),
+      T(['−50%', '单张平均处理耗时'], ['−50%', 'Time per photo']),
     ],
     [
       T('设备健康平台', 'Equipment health'),
-      T('球磨机', 'Ball mill'),
-      T(['整机监测', '捕捉冲击', '定位轴承'], ['Overview', 'Detect impact', 'Locate bearing']),
+      T('球磨机预警', 'Mill alerts'),
+      T(['异常追溯', '预警回放', '测点定位'], ['Blind spot', 'Replay', 'Locate']),
       T(
         [
-          '总振动趋势平稳时，局部冲击仍可能被掩盖。我把整机趋势和测点波形放在同一个时间轴上。',
-          '异常峰值出现时，系统保留冲击前后的波形，方便工程师区分持续振动和瞬时冲击。',
-          '预警关联到出料端轴承，现场能带着测点位置和波形证据安排针对性检查。',
+          '工厂收到预警时，最新读数可能已经恢复正常。设备负责人需要知道哪里出过问题、什么时候发生。',
+          '我把预警和测点、采样时间关联起来。选中红色峰值就能回看当时的读数，虚线单独显示预测值。',
+          '我和算法、研发团队把趋势分析和冲击识别接入球磨机预警。即便总振动平稳，也能定位到出料端轴承。',
+          '用历史实测数据回测。与沿用最近一次读数相比，次日振速预测的平均绝对误差降低了 29.7%。',
         ],
         [
-          'A stable overall trend can hide a local impact. I aligned the machine trend with the raw sensor signal.',
-          'The monitor keeps a window on both sides of the peak so engineers can inspect a brief impulse.',
-          'The alert locates the outlet bearing and retains the waveform for a targeted inspection.',
+          'By the time a plant manager sees an alert, readings can be normal again. Which bearing spiked, and when?',
+          'I linked alerts to sensors and timestamps. The red peak reveals the recorded event. The dashed line is a forecast.',
+          'I led the mill monitoring rollout. Pairing the overall trend with the signal isolates impacts at the outlet bearing.',
+          'On historical readings, next-day vibration velocity forecasts cut mean absolute error by 29.7% versus using the last reading.',
         ],
       ),
+      T(['−29.7%', '次日振速预测误差'], ['−29.7%', 'Next-day forecast error']),
     ],
     [
       T('机械 CAD', 'Mechanical CAD'),
-      T('法兰盘', 'Flange'),
-      T(['识别约束', '联动改图', '几何校验'], ['Constraints', 'Rebuild', 'Verify']),
+      T('图纸转绘与改版', 'Drawing revisions'),
+      T(['原图对照', '差异复核', '参数联动'], ['Compare', 'Review', 'Rebuild']),
       T(
         [
-          '我把识图与建模分开。智能体提取孔径、孔位和公差，几何约束交给 CAD 求解。',
-          '修改中心孔径时，同一组参数驱动平面图和立体模型，安装孔的位置保持不变。',
-          '回读生成后的几何尺寸，比对孔位和公差。歧义标注单独交给工程师复核。',
+          'PDF 转成可编辑的图纸后，轮廓看起来一样，孔径符号和公差却可能有差异。工程师只能逐项重核。',
+          '我把 DWG 回读放进转绘流程。滑动叠图对齐轮廓，红蓝两色标出缺失和多出的线条，供工程师复核。',
+          '我用智能体串联识图、参数建模和改版校验。改中心孔时，两种视图同步更新，系统单列受影响的标注。',
+          '在一次轴向尺寸试改中，系统比对改版前后的标注，工程师需复核的项目从全查 24 项缩到 15 项。',
         ],
         [
-          'The agent reads dimensions and tolerances. The CAD engine solves their geometric constraints.',
-          'One bore parameter drives both views. The bolt circle stays fixed as the bore widens.',
-          'I verify dimensions and tolerances against the rebuilt geometry and flag ambiguous notes for review.',
+          'A converted drawing can look right while losing diameter or tolerance marks. Engineers had to recheck every dimension.',
+          'I added a DWG readback step. A sliding overlay aligns the views, then red and blue reveal missing and extra lines.',
+          'I linked feature extraction, parametric modeling and revision checks. Both views update together and affected notes surface.',
+          'In an axial revision test, comparing annotations before and after the change narrowed manual review from 24 items to 15.',
         ],
       ),
+      T(['−37.5%', '试改复核项'], ['−37.5%', 'Manual review items']),
     ],
     [
       T('笔墨写作', 'Bimo AI'),
-      T('运动随笔', 'Match notes'),
-      T(['确定提纲', '分段扩写', '局部重写'], ['Outline', 'Draft', 'Revise']),
+      T('长文创作', 'Long-form writing'),
+      T(['留存分析', '提纲前置', '分段生成'], ['Retention', 'Outline', 'Revise']),
       T(
         [
-          '我把提纲放在成稿之前，让作者先确定文章的节奏和叙事视角。',
-          '按章节传入写作目标、前文与文体要求，让不同段落保持同一个叙事视角。',
-          '只把选中段落交给模型重写，已经确认的开头和结尾原样保留。',
+          '长文一次生成，方向偏了就得重来。我从行为数据里发现，完成提纲的作者更愿意第二天回来。',
+          '我把提纲前置。作者先定章节和叙事角度，再选一段扩写或改写，已经认可的段落可以保留。',
+          '我按章节给模型传入写作目标、前文和文体。这里重写助跑触球的细节，开头和结尾原样保留。',
+          '提纲和分段写作功能迭代期间，产品次日留存率从 18% 升至 26%，转化率从 7% 升至近 9%。',
         ],
         [
-          'I moved the outline ahead of generation so the author controls the pacing and point of view.',
-          'Section goals, surrounding text and style keep the voice consistent across the draft.',
-          'Only the selected paragraph changes. The approved opening and ending stay intact.',
+          'A wrong turn could mean restarting an entire draft. I found that writers who finished an outline came back more often.',
+          'I moved outlining to the start. Writers set the structure, then expand or revise a passage without losing approved text.',
+          'I gave the model section goals, context and style. Watch the run-up change while the opening and ending stay intact.',
+          'During these releases, next-day retention rose from 18% to 26%. Conversion rose from 7% to nearly 9%.',
         ],
       ),
+      T(['+8', '个百分点 · 次日留存率'], ['+8 pp', 'Next-day retention']),
     ],
   ];
 }
-function nami(T) {
-  const names = T(['助跑', '触球', '追球', '入网'], ['Run-up', 'Strike', 'Flight', 'Goal']);
-  const notes = T(
-    ['背后跟拍', '脚下特写', '越过人墙', '球网回弹'],
-    ['Follow', 'Boot detail', 'Over the wall', 'Net ripple'],
-  );
-  return `<div class="cutRoom">
-  <section class="viewfinder">
-   <div class="rawCut">${each(covers, (x, i) => `<img data-still="${i}" alt="" src="./assets/${x}.webp"/>`)}
-    <video muted playsinline preload="none" disablepictureinpicture></video>
-   </div>
-   <div class="cropMarks"></div>
-   <strong class="takeNo"></strong>
-   <span class="tc"></span>
-   <div class="shotCopy">${T('第 90 分钟', 'The 90th minute')}<small>LEEZY &nbsp; / &nbsp; 10</small></div>
-  </section>
-  <section class="bin">
-   <h3>${icon('Layers3')}${T('分镜脚本', 'Storyboard')}<small></small></h3>
-   <div class="takes">${each(
-     names,
-     (s, i) => `<div class="takeRow">
-     <div class="still" style="background-image:url('./assets/${covers[i]}.webp')"><b>0${i + 1}</b></div>
-     <div class="shotName"><strong>${s}</strong><small>${notes[i]}</small></div>
-     <i>${icon('Check')}</i></div>`,
-   )}</div>
-  </section>
-  <section class="editTrack">
-   <div class="clips">
-   <div class="ruler">${each([0, 1, 2, 3, 4], (v) => `<span style="left:${(v / 4.33) * 100}%">00:0${v}</span>`)}</div>
-   <div class="films">${each(names, (s, i) => `<div style="flex:${shots[i + 1] - shots[i]};--image:url('./assets/${covers[i]}.webp')"><span>${s}</span></div>`)}</div>
-   <div class="trackSound"><svg class="soundGraph" viewBox="0 0 1000 100" preserveAspectRatio="none"><path/></svg></div>
-   <div class="needle"></div>
-   </div>
-  </section>
- </div>`;
-}
-function animateCut(el, t, en, minimal) {
-  const u = fade(t, 0.52, 0.99),
-    clock = 4.33 * u;
-  const selected =
-    t < 0.52
-      ? Math.min(3, Math.floor(t / 0.13))
-      : shots.reduce((idx, stamp, i) => (clock >= stamp ? i : idx), 0);
-  const focus = Math.min(3, selected);
-  const count = [0, 1, 2, 3].filter((i) => t >= 0.108 + i * 0.105).length;
-  const time = t < 0.52 ? shots[focus] * (1 - fade(t, 0.465, 0.52)) : clock;
-  const video = at(el, 'video');
 
-  // Seek a local blob so scrubbing works even on hosts without byte ranges.
-  // Coalesce seeks while the decoder is busy, keeping the last frame visible.
-  if (!minimal && !video.sync) {
-    video.preload = 'auto';
-    video.muted = true;
-    let requested = 0;
-    video.sync = () => {
-      if (video.seeking || video.readyState < 1 || Math.abs(requested - video.desired) < 0.02) return;
-      requested = video.desired;
-      video.currentTime = requested;
-    };
-    video.addEventListener('loadedmetadata', video.sync);
-    video.addEventListener('seeked', video.sync);
-    video.addEventListener('loadeddata', () => {
-      video.loaded = true;
-      video.style.opacity = video.blend;
-    });
-    fetch(new URL('../assets/kick-wide.mp4', import.meta.url))
-      .then((r) => {
-        if (!r.ok) throw Error(String(r.status));
-        return r.blob();
-      })
-      .then((blob) => {
-        video.src = URL.createObjectURL(blob);
-      })
-      .catch(() => {
-        video.src = './assets/kick-wide.mp4';
-      });
-  }
-  video.desired = clock;
-  video.blend = minimal ? 0 : fade(t, 0.515, 0.565);
-  if (!minimal) video.sync?.();
-  video.style.opacity = video.loaded ? video.blend : 0;
-  list(el, '.rawCut img', (v, i) => {
-    v.style.opacity = i === 0 ? 1 : fade(t, 0.13 * i - 0.022, 0.13 * i + 0.018) * (1 - fade(t, 0.49, 0.535));
-  });
-  at(el, '.shotCopy').style.opacity = 1 - fade(t, 0.03, 0.145);
-  at(el, '.bin h3 small').textContent = Math.round(count) + ' / 4';
-  at(el, '.takeNo').textContent = 'SHOT  0' + (focus + 1);
-  at(el, '.tc').textContent = tcode(time);
-  list(el, '.takeRow', (row, i) => {
-    const g = fade(t, i * 0.1, 0.1 + i * 0.1);
-    row.style.setProperty('--g', g);
-    row.style.setProperty('--check', fade(t, 0.06 + i * 0.105, 0.16 + i * 0.105));
-    row.classList.toggle('on', i === focus);
-  });
-  list(el, '.films div', (v, i) => {
-    v.style.setProperty('--ready', fade(t, 0.07 + i * 0.11, 0.19 + i * 0.11));
-    v.classList.toggle('on', i === focus);
-  });
-  at(el, '.needle').style.left = clip(time / 4.33) * 100 + '%';
-  at(el, '.soundGraph').style.clipPath = `inset(0 ${(1 - fade(t, 0.035, 0.515)) * 100}% 0 0)`;
+function nami(T) {
+  const labels = T(['准备', '助跑', '触球'], ['Set-up', 'Run-up', 'Strike']);
+  return `<section class="batch">
+    <div class="batchInner">
+    <div class="queueInfo"><div><small>LEEZY 10 &nbsp; / &nbsp; ${T('比赛日组图', 'Match day')}</small><h3>${T('批量高清放大', 'Batch upscale')}</h3></div><span></span></div>
+    <div class="queue">${each(
+      ['back', 'run', 'boot'],
+      (
+        file,
+        i,
+      ) => `<div class="job"><div><img src="./assets/angles/${file}.webp" alt=""/><i>${icon('Check')}</i></div>
+     <p><b>0${i + 1} &nbsp; ${labels[i]}</b><span></span></p><div class="jobLine"><i></i></div></div>`,
+    )}</div>
+    <div class="queueFoot"><span></span><strong></strong></div>
+    <div class="batchProgress"><i></i></div></div>
+  </section>`;
 }
+function animateBatch(el, t, en) {
+  const T = (a, b) => (en ? b : a);
+  let count = 0,
+    total = 0;
+  list(el, '.job', (job, i) => {
+    const p = fade(t, [0.025, 0.12, 0.21][i], [0.64, 0.8, 0.94][i]);
+    total += p;
+    if (p === 1) count++;
+    job.style.setProperty('--done', p);
+    job.classList.toggle('ready', p === 1);
+    at(job, 'p span').textContent =
+      p === 1 ? T('已完成', 'Ready') : p === 0 ? T('排队中', 'Queued') : T('处理中', 'Processing');
+  });
+  at(el, '.queueInfo span').textContent = count + ' / 3 ' + T('已完成', 'ready');
+  at(el, '.batchProgress i').style.transform = `scaleX(${total / 3})`;
+  at(el, '.queueFoot span').textContent =
+    count === 3
+      ? T('组图已处理完成，已发送通知', 'Photos ready. Notification sent.')
+      : T('后台处理中，完成后将发送通知', 'Processing in the background. We’ll notify you when ready.');
+  at(el, '.queueFoot strong').textContent = Math.floor((total / 3) * 100) + '%';
+}
+
 function plant(T) {
   return `<section class="plant">
  <div class="plantScene">${mill(T(false, true))}</div>
@@ -387,37 +334,50 @@ function animateArticle(el, t, en) {
 }
 export function screens(lang) {
   const T = (a, b) => (lang ? b : a);
-  return each(
-    cases(lang),
-    ([name, label, phases, notes], i) => `<article class="project" data-case="${i}" aria-label="${name}">
- <div class="product">
- <header class="appBar"><div class="appName"><i>${icon(col[i])}</i><h2>${name}</h2><em></em><span>${label}</span></div>
- <div class="demoTag">${T('界面演示', 'UI demo')}<b>0${i + 1}</b> / 04</div></header>
- <div class="desk">${[nami, plant, blueprint, article][i](T)}</div>
- <footer class="playByPlay">
- <div class="steps">${each(phases, (step, k) => `<span>${step}</span>${k < 2 ? icon('ChevronRight') : ''}`)}</div>
- <div class="decision">${each(notes, (str) => `<p>${str}</p>`)}</div>
- <div class="demoProgress"><i></i></div></footer>
- </div>
- </article>`,
-  );
+  return each(cases(lang), ([name, label, phases, notes, [number, metric]], i) => {
+    const capture = record(i, lang);
+    return `<article class="project" data-case="${i}" aria-label="${name}">
+    <div class="product">
+     <header class="appBar"><div class="appName"><i>${icon(col[i])}</i><h2>${name}</h2><em></em><span>${label}</span></div>
+      <div class="demoTag">${capture.label}<b>0${i + 1}</b> / 04</div></header>
+     <div class="desk">${capture.ui}${[nami, plant, blueprint, article][i](T)}</div>
+     <footer class="playByPlay">
+      <div class="stageName">
+       <div class="steps">${each(phases, (step, k) => `<span>${step}</span>${k < 2 ? icon('ChevronRight') : ''}`)}</div>
+       <div class="outcome"><strong>${number}</strong><span>${metric}</span></div>
+      </div>
+      <div class="decision">${each(notes, (str) => `<p>${str}</p>`)}</div>
+      <div class="demoProgress"><i></i></div>
+     </footer>
+    </div></article>`;
+  });
 }
+const starts = [0, 0.207, 0.513, 0.841];
 export function updateProduct(el, t, lang, minimal) {
   const idx = +el.dataset.case;
-  const stage = indexOf(t);
-  const labels = el.querySelectorAll('.steps span');
-  labels.forEach((v, i) => {
+  const stage = starts.findLastIndex((p) => p <= t);
+  list(el, '.steps span', (v, i) => {
     v.classList.toggle('focus', i === stage);
     v.classList.toggle('past', i < stage);
   });
   list(el, '.decision p', (v, i) => {
-    const exit = i === 2 ? 0 : fade(t, [0.282, 0.612][i], [0.326, 0.656][i]);
-    const arrive = i === 0 ? 1 : fade(t, [0, 0.323, 0.653][i], [0, 0.362, 0.692][i]);
+    const exit = i === 3 ? 0 : fade(t, starts[i + 1] - 0.012, starts[i + 1] + 0.012);
+    const arrive = i === 0 ? 1 : fade(t, starts[i] - 0.012, starts[i] + 0.012);
     v.style.opacity = arrive * (1 - exit);
-    v.style.transform = minimal ? 'none' : `translate3d(0,${10 * (1 - arrive - exit)}px,0)`;
+    v.style.transform = minimal ? 'none' : `translate3d(0,${(1 - arrive) * -8 - 8 * exit}px,0)`;
   });
+  const score = fade(t, 0.811, 0.862);
+  at(el, '.steps').style.opacity = 1 - fade(score, 0, 0.52);
+  const out = at(el, '.outcome');
+  out.style.opacity = fade(score, 0.36, 1);
+  out.style.transform = minimal ? 'none' : `translateY(${(1 - score) * 12}px)`;
   at(el, '.demoProgress i').style.transform = `scaleX(${t})`;
-  if (idx === 0 && !at(el, '.soundGraph path').hasAttribute('d'))
-    at(el, '.soundGraph path').setAttribute('d', wave(0));
-  [animateCut, animatePlant, animateDrawing, animateArticle][idx](el, t, !!lang, minimal);
+  reveal(el, idx, t, minimal);
+  const s = fraction(t, 0.495, 0.867);
+  const frame = minimal ? Math.round(s * 4) / 4 : s;
+  if (el.demoFrame !== frame || el.vertical !== innerWidth / innerHeight < 0.95) {
+    el.demoFrame = frame;
+    el.vertical = innerWidth / innerHeight < 0.95;
+    [animateBatch, animatePlant, animateDrawing, animateArticle][idx](el, frame, !!lang);
+  }
 }

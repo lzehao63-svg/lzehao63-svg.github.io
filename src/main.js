@@ -3,7 +3,7 @@ import { directionKeys, trainingInput } from './training.js?v=18';
 import { setupDuration } from './performance.js?v=18';
 import { icon } from './icons.js?v=18';
 
-import { chapter, labels, links, names, number } from './content.js?v=18';
+import { chapter, labels, links, names, number } from './content.js?v=23';
 import { setSound, soundMode, cue } from './audio.js';
 const $ = (s) => document.querySelector(s),
   all = (s) => Array.from(document.querySelectorAll(s));
