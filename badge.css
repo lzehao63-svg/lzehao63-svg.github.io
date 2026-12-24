@@ -1,0 +1,31 @@
+.badge {
+  position: relative;
+  display: block;
+  aspect-ratio: 0.74;
+  pointer-events: none;
+  isolation: isolate;
+  user-select: none;
+}
+.badge .badge-print {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 4px 0 #422d1a) drop-shadow(0 22px 26px #0008);
+  transform-origin: 50% 50%;
+}
+.badge .badge-type {
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+}
+.badge .badge-light {
+  transform: translateX(87%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge .badge-print {
+    transform: none !important;
+  }
+  .badge .badge-light {
+    display: none;
+  }
+}

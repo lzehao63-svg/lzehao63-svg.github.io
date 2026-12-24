@@ -1,3 +1,4 @@
+import { lensAt } from './sequence.js?v=19';
 import { applyScissors } from './scissors.js?v=18';
 import { applyFinish } from './finish.js?v=18';
 import { applyStride } from './stride.js?v=18';
@@ -503,6 +504,7 @@ export async function initMatch(container) {
     clock = wall,
     setup = -1,
     runner = null,
+    story = null,
   ) {
     if (W !== container.clientWidth || H !== container.clientHeight) resize();
     const training = !!runner;
@@ -812,6 +814,12 @@ export async function initMatch(container) {
       lens = 31 + narrow * 35 - w * 13;
       pos.x += w * 4.05;
     }
+    if (story !== null) {
+      const shot = lensAt(story, cam.aspect, root, ball.position, pos, aim);
+      close = shot.close;
+      lens = shot.lens;
+      cam.setViewOffset(W, H, W * shot.offsetX, H * shot.offsetY, W, H);
+    } else if (cam.view?.enabled) cam.clearViewOffset();
     // A bank of cool stadium lamps, a warmer key and an edge light from the tunnel.
     const portrait = view === 'face' || detail;
     if (close) {
@@ -862,6 +870,10 @@ export async function initMatch(container) {
         .addScaledVector(V().subVectors(cam.position, ball.position).normalize(), 0.116);
     }
     render(cam, cam.aspect, close);
+    if (story !== null) {
+      const screen = ball.position.clone().project(cam);
+      return [(1 + screen.x) * 0.5, (1 - screen.y) * 0.5];
+    }
     if (duel && duel.charging) {
       const target = V(
         duel.aim * (2.69 + 1.2 * clamp((duel.power - 0.78) / 0.22)),

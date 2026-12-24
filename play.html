@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#080d10" />
+    <meta
+      name="description"
+      content="李泽昊的个人主场。用一脚任意球，认识一位从创作工具到企业智能体的 AI 产品经理。"
+    />
+    <meta property="og:title" content="李泽昊 · MY CAREER. MY MATCH." />
+    <meta property="og:description" content="AI 产品经理李泽昊的职业生涯、项目与决策。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://lzehao63-svg.github.io/assets/cover.webp?v=18" />
+    <title>李泽昊 · AI 产品经理 | MY CAREER. MY MATCH.</title>
+    <link rel="icon" href="./assets/icon.svg?v=18" />
+    <link rel="preload" href="./assets/anton.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./assets/cover.webp?v=18" as="image" />
+    <link rel="stylesheet" href="./style.css?v=18" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
+  </head>
+  <body>
+    <script>if (!location.hash) history.replaceState(null, "", "#walk")</script>
+    <main hidden id="home" class="home">
+      <div class="poster" aria-hidden="true"></div>
+      <div class="wash" aria-hidden="true"></div>
+      <canvas id="drizzle" aria-hidden="true"></canvas>
+      <header class="bar">
+        <a class="brand" href="./" aria-label="李泽昊 · 主场"
+          ><img src="./assets/mark.svg?v=18" width="71" height="34" alt="LZ10" /><span>李泽昊</span></a
+        >
+        <div class="tools">
+          <button class="sound tool" aria-pressed="false"></button>
+          <button id="language" class="tool" type="button" aria-label="Switch to English">
+            <span>中</span><i>/</i><span>EN</span>
+          </button>
+          <a class="github" href="https://github.com/lzehao63-svg" target="_blank" rel="noopener noreferrer"
+            >GitHub<span data-icon="ArrowUpRight"></span
+          ></a>
+        </div>
+      </header>
+      <section class="headline" aria-labelledby="headline">
+        <div class="byline">
+          <i></i><span>LI ZEHAO</span><b></b
+          ><span data-zh="AI 产品经理" data-en="AI PRODUCT MANAGER">AI 产品经理</span>
+        </div>
+        <h1 id="headline"><span>MY CAREER.</span><span>MY MATCH.</span></h1>
+        <div class="actions">
+          <button id="watch" class="kick">
+            <span data-icon="Target"></span><span data-zh="上场踢球" data-en="Take the kick">上场踢球</span
+            ><small>10</small>
+          </button>
+          <button id="view" class="quiet">
+            <span data-zh="查看项目" data-en="View projects">查看项目</span
+            ><span data-icon="ArrowRight"></span>
+          </button>
+        </div>
+      </section>
+      <nav id="chapters" aria-label="个人站章节"></nav>
+      <noscript
+        >李泽昊 · AI 产品经理。在纳米 AI、笔墨写作和企业智能体领域负责产品设计与交付。开启 JavaScript
+        即可浏览项目和球场。</noscript
+      >
+    </main>
+    <div id="stage" aria-hidden="true">
+      <div class="standin"></div>
+      <div id="render"></div>
+      <div class="stage-wash"></div>
+    </div>
+    <div id="film" role="dialog" aria-label="互动任意球" aria-modal="true" hidden>
+      <div class="filmhead">
+        <div class="scoreboard">
+          <span class="home-team">LEE</span><strong id="score">0 – 0</strong><span class="away-team">VIS</span
+          ><time id="clock">89:47</time>
+        </div>
+        <div class="filmtools">
+          <button class="sound tool" aria-pressed="false"></button
+          ><button class="expand tool" aria-label="全屏" data-icon="Maximize"></button
+          ><button class="exit glass" data-back>
+            <span data-icon="X"></span><span data-zh="退出" data-en="Exit">退出</span>
+          </button>
+        </div>
+      </div>
+      <div id="loading">
+        <b>10</b><span data-zh="正在进入球场" data-en="Entering the stadium">正在进入球场</span>
+      </div>
+      <div id="director">
+        <div class="ticker"><i></i><span id="onair">LEEZY TV</span></div>
+        <button type="button" class="glass" id="roam" hidden>
+          <i data-icon="Radar"></i><span data-zh="自由带球" data-en="Dribble">自由带球</span>
+          <kbd>WASD</kbd>
+        </button>
+        <div id="pitchTools" hidden>
+          <button id="restart" type="button"><i data-icon="RotateCcw"></i><span data-zh="重置" data-en="Reset">重置</span></button>
+        </div>
+        <div id="finishUI" hidden>
+          <div id="reticle" aria-hidden="true" hidden></div>
+          <div id="attempt" hidden><span id="verdict"></span><b id="velocity"></b></div>
+          <div id="powerBox" hidden>
+            <span id="powerLabel"></span>
+            <div id="powerMeter"><i></i></div>
+          </div>
+          <div id="pad">
+            <button id="cut" class="glass"></button>
+            <button id="shoot" class="kick"></button>
+          </div>
+        </div>
+        <div id="stick" hidden><i></i></div>
+        <div class="portrait-tools" role="group" hidden>
+          <button type="button" id="portrait-left" data-icon="ChevronLeft"></button>
+          <button type="button" id="eyewear"><i data-icon="Glasses"></i><span></span></button>
+          <button type="button" id="portrait-right" data-icon="ChevronRight"></button>
+        </div>
+        <div class="spots" hidden></div>
+        <div class="hud">
+          <div class="lower">
+            <span id="eyebrow"></span><strong id="callout" aria-live="polite"></strong>
+            <div id="options"></div>
+          </div>
+          <div class="verbs">
+            <button class="glass" id="alt"></button><button class="kick" id="advance"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="folio" role="dialog" aria-modal="true" aria-labelledby="section-title" hidden>
+      <button class="backdrop" aria-label="切换机位" tabindex="-1"></button>
+      <button class="lens glass">
+        <i data-icon="Aperture"></i><span></span><i data-icon="RotateCcw"></i>
+      </button>
+      <div class="fieldmark" aria-hidden="true"></div>
+      <section class="sheet">
+        <div class="sheadd">
+          <span id="chapter-no"></span>
+          <div>
+            <button id="change-lang" class="tool">EN</button
+            ><button class="tool close" data-back data-icon="X" aria-label="关闭"></button>
+          </div>
+        </div>
+        <div class="sheet-scroll" tabindex="0"><div id="content"></div></div>
+        <div class="switcher">
+          <button class="prev"><span data-icon="ArrowLeft"></span><span></span></button>
+          <div class="dots"></div>
+          <button class="next"><span></span><span data-icon="ArrowRight"></span></button>
+        </div>
+      </section>
+    </div>
+    <div id="wipe" aria-hidden="true">
+      <strong>LEEZY <i>10</i></strong>
+    </div>
+    <div id="status" role="status"></div>
+    <script type="module" src="./src/main.js?v=19"></script>
+  </body>
+</html>

@@ -1,12 +1,23 @@
 # LEEZY 10 · 李泽昊
 
-[个人主场](https://lzehao63-svg.github.io/) · [球员特写](https://lzehao63-svg.github.io/#face) · [带球射门](https://lzehao63-svg.github.io/?v=18#walk) · [主罚任意球](https://lzehao63-svg.github.io/#film) · [项目高光](https://lzehao63-svg.github.io/#projects)
+[个人主场](https://lzehao63-svg.github.io/) · [球员特写](https://lzehao63-svg.github.io/#face) · [带球射门](https://lzehao63-svg.github.io/?v=19#walk) · [主罚任意球](https://lzehao63-svg.github.io/#film) · [项目高光](https://lzehao63-svg.github.io/#projects)
 
 ![LEEZY 10 主场](assets/cover.webp)
 
-在终场前主罚一次任意球。观察人墙，切换到主罚视角，在球门上点选目标再射门。点击射门后，长焦镜头跟随球员寻找目标、深呼吸和低头看球，再切到背后跟拍。可以定格、直接助跑、换机位，或从转播席、跟拍、门内和球路四个角度回看同一次射门。
+首页是一段由原生滚动驱动的个人履历。滚轮、触控板、手机上下滑动、方向键与翻页键都能浏览全程，不需要点击。停止滚动，镜头和文字会停在当前位置。反向滚动可以回看同一脚射门。
 
-在[自由带球](https://lzehao63-svg.github.io/?v=18#walk)里挑战门将。轻带时等球靠近再切方向，冲刺时留出追球距离。每次触球只改变速度，急停后球还会继续滚。连续攻同一侧，门将会逐渐偏向那边。
+1. 从背号转到[球星卡](https://lzehao63-svg.github.io/#profile)和[能力雷达](https://lzehao63-svg.github.io/#skills)。
+2. [转会记录](https://lzehao63-svg.github.io/#career)按入职顺序展示北京笔尖未来、三六零、至优进化。
+3. 球员观察球门、助跑、起脚。镜头跟随足球，[入网](https://lzehao63-svg.github.io/#goal)后从落点展开四件作品。
+4. [作品集](https://lzehao63-svg.github.io/#projects)依次展示纳米 AI、设备健康平台、机械 CAD 和笔墨写作。产品画面是按工作流程绘制的界面示意，未公开客户原图或生产数据。
+
+英文入口为 [English](https://lzehao63-svg.github.io/?lang=en)。开启系统的减少动态效果时，主线改用静态机位，不播放雨丝、卡面倾斜与粒子爆发。无 WebGL 时也能通过预渲染镜头看完整段经历。
+
+## 独立球场
+
+旧的 `#film`、`#face`、`#walk` 分享地址继续有效。它们直接进入 `play.html`，与滚动主页分开。
+
+在[自由带球](https://lzehao63-svg.github.io/?v=19#walk)里挑战门将。轻带时等球靠近再切方向，冲刺时留出追球距离。每次触球只改变速度，急停后球还会继续滚。连续攻同一侧，门将会逐渐偏向那边。
 
 | 动作 | 键盘 | 手机 |
 | --- | --- | --- |
@@ -18,18 +29,18 @@
 
 自由带球需要 WebGL 2。蓄力条两条白线之间适合瞄准远角，蓄满容易踢高。可以追上丢掉的球重新控球，或按 R 回到禁区前。
 
-在[球员特写](https://lzehao63-svg.github.io/?v=18#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 时会显示预渲染视角。开启系统的减少动态效果时，跳过射门前的特写并关闭头发惯性。
-
-个人站的[档案](https://lzehao63-svg.github.io/#profile)、[生涯](https://lzehao63-svg.github.io/#career)、[项目](https://lzehao63-svg.github.io/#projects)和[能力](https://lzehao63-svg.github.io/#skills)均可直接进入。点击卡片、公司名、项目或雷达维度会同步切换球场视角。点击球场可以切换本节机位。使用左右键切换章节或调整瞄准位置，Esc 返回首页。
+在[球员特写](https://lzehao63-svg.github.io/?v=19#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 时会显示预渲染视角。开启系统的减少动态效果时，跳过射门前的特写并关闭头发惯性。
 
 ## 本地预览
 
-在 Node.js 24 中运行 `node --test tests/*.mjs` 检查转头、眨眼、呼吸、走跑、场地边界、毛发惯性、触球、变向、门将预判和回放。
+在 Node.js 24 中运行 `node --test tests/*.mjs` 检查滚动章节、镜头、入网顺序、转头、眨眼、呼吸、走跑、场地边界、毛发惯性、触球、变向、门将预判和回放。
 
 运行 `python3 -m http.server 8080` 后访问 [localhost:8080](http://localhost:8080/)。GitHub Pages 直接发布 main 分支根目录。所有运行依赖自托管，不需要安装 npm 包或配置密钥。
 
 | 模块 | 作用 |
 | --- | --- |
+| `src/story.js`、`src/sequence.js` | 原生滚动、镜头轨道、射门时间、球网落点与章节切换 |
+| `src/programme.js`、`src/badge.js`、`src/studio.js`、`src/effect.js` | 中英文履历、球星卡、可逆作品演示与进球转场 |
 | `src/main.js` | 交互状态、转播图形、射门、回放和页面导航 |
 | `src/training.js`、`src/stride.js`、`src/stride-data.js` | 按键与摇杆、加减速、步态过渡及脚部接地 |
 | `src/attack.js` | 120 Hz 触球、滚动、空气阻力、门框与球网碰撞、扑救和回放采样 |
@@ -67,6 +78,9 @@
 - 特写按所选落点计算视线与头部朝向。页面只读取处理后的动作数据，不调用相机，也不加载录制视频。使用 Node.js 24 运行 `node --test tests/performance.mjs` 检查注视、呼吸、暂停与减少动态效果。
 
 ## 开源组件
+
+- [Motion](https://github.com/motiondivision/motion) 15.0.3 的 [scroll](https://motion.dev/docs/scroll) 读取原生页面纵向进度。本地托管浏览器发行包，附 [MIT 许可](licenses/motion.md)。
+- [hover-tilt](https://github.com/simeydotme/hover-tilt) 的反光分层处理为球星卡提供参考。卡面为原创 SVG，半身照由本站角色模型渲染，转角和反光均由滚动位置驱动。
 
 - 头发使用 [Three.js Hair Shader](https://github.com/creategamecharacters/threejs-hair-shader/tree/f0d6cf0d4d309c55b9c5d11370e0a04d04ad05d3) 的 WebGL 发片材质，保留[原始库](vendor/hair-shader.js)和 [MIT 许可](licenses/hair-shader.txt)。刘海和两鬓使用渐细的发片、半透明碎发和沿发丝方向的高光。
 - 毛发运动采用 [pixiv/three-vrm 的 VRMSpringBoneJoint](https://github.com/pixiv/three-vrm/blob/d381848d37a6342b9e4b0c1dc94a91e0d0b95648/packages/three-vrm-springbone/src/VRMSpringBoneJoint.ts)，从上游 TypeScript 编译，复用本站 Three.js，附 [MIT 许可](licenses/three-vrm.txt)。九组导向骨骼跟随头部的世界坐标和旋转，固定 120 Hz 步进。顶点按相邻导向骨骼插值，根部固定，外层发梢额外响应跑速。

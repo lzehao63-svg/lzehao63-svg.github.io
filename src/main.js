@@ -776,7 +776,7 @@ async function prepare() {
   if (pending) return;
   pending = (async () => {
     try {
-      const mod = await import('./match.js?v=18');
+      const mod = await import('./match.js?v=19');
       const test = document.createElement('canvas').getContext('webgl2');
       if (!test) return fallback();
       test.getExtension('WEBGL_lose_context')?.loseContext();
@@ -1001,6 +1001,10 @@ function route(next, index = 0, selected = 0) {
 }
 const paths = ['film', 'face', 'walk', ...links];
 function navigate(target, selected = 0) {
+  if (!target || links.includes(target)) {
+    location.assign('./' + (target ? '#' + target : ''));
+    return;
+  }
   const url = location.pathname + location.search + (target ? '#' + target : '');
   if (mode === 'home' && target) history.pushState({ own: true, selected }, '', url);
   else history.replaceState({ own: history.state?.own || false, selected }, '', url);
@@ -1008,6 +1012,10 @@ function navigate(target, selected = 0) {
 }
 function readRoute() {
   const key = location.hash.slice(1);
+  if (!key || links.includes(key)) {
+    location.replace('./' + (key ? '#' + key : ''));
+    return;
+  }
   if (paths.includes(key))
     route(
       key === 'film' || key === 'face' || key === 'walk' ? 'film' : 'folio',

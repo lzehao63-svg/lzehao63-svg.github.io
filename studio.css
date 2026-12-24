@@ -1,0 +1,39 @@
+.artwork {
+  display: block;
+  position: relative;
+  pointer-events: none;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: clamp(6px, 1.15vw, 15px);
+  overflow: hidden;
+  background: #10151b;
+  color: #f6f5ee;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  isolation: isolate;
+}
+.artwork:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid #ffffff24;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.artwork > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.artwork text {
+  letter-spacing: 0;
+}
+.artwork .sa-type {
+  font-family: var(--mono, Plex, monospace);
+  letter-spacing: 0.04em;
+}
+.artwork .sa-book {
+  font-family: Georgia, 'Songti SC', 'SimSun', serif;
+  font-weight: 700;
+}
