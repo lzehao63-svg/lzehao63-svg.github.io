@@ -1,7 +1,8 @@
-import { groom } from './groom.js?v=15';
-import { loadSkinDetail, skinPars, transmission } from './skin.js?v=15';
+import { rigLips } from './lips.js?v=16';
+import { groom } from './groom.js?v=16';
+import { loadSkinDetail, skinPars, transmission } from './skin.js?v=16';
 import * as T from 'three';
-import { eyewear } from './eyewear.js?v=15';
+import { eyewear } from './eyewear.js?v=16';
 
 // Decimated TripoSR surface in metres relative to the head joint.
 // Rest positions, front UVs, sRGB + projection confidence and triangle indices.
@@ -139,13 +140,17 @@ export async function customHead(mobile) {
   // Longitude and polar angle in a procedural eye atlas, sampled as linear data.
   stroma.flipY = false;
   stroma.wrapS = T.RepeatWrapping;
-  const g = scan(data),
+  const g = rigLips(scan(data)),
     mat = new T.MeshStandardMaterial({ roughness: 0.62 });
   const collar = new T.Matrix4();
+  const expression = { value: new T.Vector4() };
+  const tension = { value: new T.Vector2() };
   const look = { value: new T.Vector3() };
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       look,
+      expression,
+      tension,
       collar: { value: collar },
       front: { value: front },
       stroma: { value: stroma },
@@ -153,19 +158,45 @@ export async function customHead(mobile) {
       uSkinDetailMap: { value: skinMap },
     });
     const vary =
-      'varying vec3 hp; varying vec3 localN; varying vec4 capture; varying vec2 scanUV; varying vec3 eyeLocal;\n';
+      'varying vec2 oral; uniform vec4 expression; uniform vec2 tension; varying vec3 hp; varying vec3 localN; varying vec4 capture; varying vec2 scanUV; varying vec3 eyeLocal;\n';
     s.vertexShader =
       vary +
-      'attribute vec4 scanColor; uniform mat4 collar; uniform vec3 look;\n' +
+      'attribute vec2 lipRig; attribute vec4 scanColor; uniform mat4 collar; uniform vec3 look;\n' +
+      'float sqrFace(float t){return t*t;}\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
      #include <begin_vertex>
      hp=position;localN=normal;capture=scanColor;scanUV=uv;
      eyeLocal=(vec4(-(modelViewMatrix*vec4(position,1.)).xyz,0.)*modelViewMatrix).xyz;
-     float lowerFace=smoothstep(.046,.084,-position.y)*smoothstep(.045,.085,-position.z);
-     transformed.y-=look.z*.00097*lowerFace;
-     transformed.z+=look.z*.00043*lowerFace;
+     // Measurements are in metres. Keep the condyle and lip corners anchored.
+     oral=lipRig;
+     float jaw=expression.x,roundLip=expression.y,puff=expression.z,air=expression.w;
+     float ax=abs(hp.x);
+     float frontal=smoothstep(.057,.089,-hp.z);
+     float envelope=frontal*(1.-smoothstep(.053,.082,ax));
+     float mouth=1.-smoothstep(.001,.025,abs(hp.x+.0008));
+     float lipBand=1.-smoothstep(.003,.023,abs(hp.y+.051));
+     float chin=smoothstep(.041,.074,-hp.y);
+     float opening=lipRig.x-.17;
+     float jawWeight=mix(.85*chin,opening*mouth,lipBand);
+     transformed.y-=jaw*envelope*.0064*jawWeight;
+     transformed.z+=jaw*envelope*(.0021*chin+.0008*lipBand*lipRig.x);
+     transformed.z+=lipRig.y*jaw*mouth*.007*lipRig.x*(1.-lipRig.x);
+     transformed.x-=roundLip*hp.x*.20*lipBand*envelope;
+     transformed.z-=roundLip*.0043*lipBand*envelope*(.43+.57*mouth);
+     transformed.y-=roundLip*.0016*lipBand*(1.-mouth)*envelope;
+     float cheek=exp(-sqrFace((ax-.040)*49.)-sqrFace((hp.y+.038)*48.))*frontal;
+     transformed.x+=sign(hp.x)*.0032*puff*cheek;
+     transformed.z-=.0025*puff*cheek;
+     float ala=exp(-sqrFace((ax-.013)*118.)-sqrFace((hp.y+.024)*131.))*frontal;
+     transformed.x+=sign(hp.x)*.00155*air*ala;
+     transformed.y+=.00074*air*ala;
+     float arch=exp(-sqrFace((ax-.023)*40.)-sqrFace((hp.y-.032)*93.))*frontal;
+     transformed.y+=.0056*arch*tension.x*(hp.x>0.?1.:.83);
+     transformed.x+=sign(hp.x)*.0021*min(tension.x,0.)*arch;
+     float pad=exp(-sqrFace((ax-.030)*51.)-sqrFace((hp.y+.002)*89.))*frontal;
+     transformed.y+=.0028*pad*tension.y;
      // Bend the nape into the moving neck instead of turning it with the chin.
      // Keep submental skin on the mandible. Only the throat and sides blend into the collar.
      float mandible = smoothstep(.039,.070,-position.z)*(1.-smoothstep(.097,.116,-position.y));
@@ -211,8 +242,8 @@ export async function customHead(mobile) {
     float lidCurve=ocular.x/56.;
 
     // Use the reference eyelid tilt, with a slightly higher upper lid.
-    float upper=626.95+24.2*lidCurve*lidCurve+4.2*lidCurve+(left?.43:-.43)-look.y*.33;
-    float lower=661.7-9.*lidCurve*lidCurve+3.5*lidCurve;
+    float upper=626.95+24.2*lidCurve*lidCurve+4.2*lidCurve+(left?.43:-.43)-look.y*.47+3.6*tension.y+1.9*max(-tension.x,0.);
+    float lower=661.7-9.*lidCurve*lidCurve+3.5*lidCurve-4.7*tension.y;
     float opening=smoothstep(.064,.081,-hp.z)*(1.-smoothstep(.88,1.02,abs(lidCurve)));
     float aperture=opening*smoothstep(upper-2.2,upper+2.8,px.y)*(1.-smoothstep(lower-3.6,lower+1.65,px.y));
     float lift=3.4*(1.-smoothstep(0.,1.,abs(lidCurve)))*(1.-smoothstep(0.,38.,abs(px.y-628.)))*eyeshell;
@@ -371,6 +402,8 @@ export async function customHead(mobile) {
       outgoingLight*=1.-.47*lash;
       outgoingLight=mix(outgoingLight,eyeball,aperture);
     }
+    float knit=exp(-dot((hp.xy-vec2(0.,.025))*vec2(81.,117.),(hp.xy-vec2(0.,.025))*vec2(81.,117.)));
+    outgoingLight*=1.-midface*knit*.19*max(-tension.x,0.);
     float jawline=.092-.052*pow(min(1.,abs(hp.x)/.072),1.72);
     float recess=(1.-smoothstep(.045,.087,-hp.z))*smoothstep(.0,.04,-hp.z)*smoothstep(jawline-.01,jawline+.008,-hp.y);
     outgoingLight*=1.-.22*recess;
@@ -388,6 +421,13 @@ export async function customHead(mobile) {
     outgoingLight=mix(outgoingLight,base*vec3(.35,.33,.32)+.014,throat*.43);
     float band=smoothstep(.113,.141,-hp.y);
     outgoingLight*=1.-.70*band;
+    if(oral.y>.5){
+      // The recessed inner lip is dark. Catch just the occluded edge of the teeth.
+      float edge=abs(oral.x-.5)*2.;
+      float dental=1.-smoothstep(.13,.25,oral.x);
+      dental*=smoothstep(.40,.83,expression.x)*(1.-smoothstep(.006,.014,abs(hp.x)));
+      outgoingLight=vec3(.009,.002,.0025)+vec3(.047,.008,.007)*edge*edge+vec3(.084,.066,.053)*dental;
+    }
     #include <opaque_fragment>
   `,
         );
@@ -403,33 +443,21 @@ export async function customHead(mobile) {
   } else console.warn('eyelids could not bind');
   head.name = 'LEEZY • head';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let portraitStart;
-  head.userData.alignCollar = (neck, t, view) => {
+
+  head.userData.alignCollar = (neck, t, view, act) => {
     const close = view === 'face';
     specs.visible = close && head.userData.wearing !== false;
-    // Fast closure, slower reopening. Avoid blinking in static frames.
-    if (!close || reduced.matches) portraitStart = undefined;
-    else if (portraitStart === undefined) portraitStart = t;
-    const timer = portraitStart === undefined ? 0 : (t - portraitStart) % 11.56;
-    const a = Math.min(
-      ...[2.92, 7.64, 10.81].map((start) => (timer >= start ? timer - start : 11.56 + timer - start)),
-    );
-    const shut = T.MathUtils.smoothstep(a, 0, 0.095) * (1 - T.MathUtils.smoothstep(a, 0.118, 0.256));
+    const lowerGaze = T.MathUtils.smoothstep(-act.y, 4, 21) * 0.38;
+    const shut = lowerGaze + (1 - lowerGaze) * act.blink;
+    const crease = act.squint;
+    tension.value.set(act.brow, crease);
+    expression.value.set(act.jaw, act.round, act.puff, act.volume);
+    look.value.set(act.x, act.y, 0);
     if (lids) {
-      lids.visible = close && shut > 0.015;
-      lids.material.opacity = T.MathUtils.smoothstep(shut, 0, 0.27);
+      lids.visible = close && shut > 0.012;
+      lids.material.opacity = T.MathUtils.smoothstep(shut, 0.01, 0.22);
       lids.morphTargetInfluences[0] = shut;
     }
-    look.value.set(
-      close && !reduced.matches
-        ? 2.38 * Math.tanh(15 * Math.sin(timer * 1.26 + 0.3)) - 1.33 + 0.37 * Math.sin(timer * 14.2)
-        : 0,
-      close && !reduced.matches
-        ? 0.81 * Math.tanh(20 * Math.sin(timer * 1.26 + 0.38)) + 0.21 * Math.sin(timer * 9.2)
-        : 0,
-      Math.sin(t * 2.18),
-    );
-
     head.userData.groom.userData.follow(t, head.parent.quaternion, close || view === 'back', reduced.matches);
     neck.updateMatrix();
     head.parent.updateMatrix();

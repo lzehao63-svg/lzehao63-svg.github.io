@@ -1,16 +1,17 @@
+import { performanceAt, breathe, setupDuration } from './performance.js?v=16';
 import * as T from 'three';
-import { createStadium } from './stadium.js?v=15';
-import { createBall } from './ball.js?v=15';
+import { createStadium } from './stadium.js?v=16';
+import { createBall } from './ball.js?v=16';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const mix = (a, b, v) => a + (b - a) * v;
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const V = (...args) => new T.Vector3(...args);
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
-import { createPlayer } from './player.js?v=15';
-import { matchKit, crewNeck } from './kit.js?v=15';
-import { customHead } from './head.js?v=15';
-import { sampleStrike, loadMotion } from './motion.js';
+import { createPlayer } from './player.js?v=16';
+import { matchKit, crewNeck } from './kit.js?v=16';
+import { customHead } from './head.js?v=16';
+import { sampleStrike, loadMotion } from './motion.js?v=16';
 const { PI, cos, sin } = Math;
 function shadow(scaleX, scaleZ, alpha) {
   const cv = document.createElement('canvas');
@@ -440,29 +441,42 @@ export async function initMatch(container) {
     renderer.setSize(W, H, false);
   }
   resize();
-  function frame(t, wall, view = 'back', pan = 0, target = 1, progress = 1, wearing = false) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const resting = performanceAt(0, 0, false, true);
+  const neckTarget = new T.Quaternion();
+  function frame(
+    t,
+    wall,
+    view = 'back',
+    pan = 0,
+    target = 1,
+    progress = 1,
+    wearing = false,
+    clock = wall,
+    setup = -1,
+  ) {
     if (W !== container.clientWidth || H !== container.clientHeight) resize();
-    const b = sampleStrike(t, player.restPose);
-    player.pose(b);
+    const shooting = setup >= 0;
+    const closePlayer = view === 'face' || view === 'back';
     const waiting = t < -1.6;
-    if (waiting) {
-      player.head.quaternion.slerp(
-        new T.Quaternion().setFromEuler(
-          new T.Euler(
-            -0.054 -
-              (view === 'face' ? 0.024 * Math.abs(pan) : 0) +
-              0.017 * sin(wall * 1.46) -
-              0.025 * sin(wall * 0.8),
-            -0.158 + 0.055 * sin(wall * 0.81) - 0.026 * cos(wall * 0.57),
-            0.005 + 0.014 * sin(wall * 0.56),
-            'YXZ',
-          ),
-        ),
-        smooth((-t - 1.6) / 0.6) * 0.88,
-      );
+    const acting = waiting && (closePlayer || shooting);
+    const playhead = shooting ? setup : clock;
+    const act = acting ? performanceAt(playhead, target, shooting, reduced.matches) : resting;
+    const b = sampleStrike(t, player.restPose, !acting);
+    if (acting) {
+      const shoulder = performanceAt(Math.max(0, playhead - 0.135), target, shooting, reduced.matches).volume;
+      breathe(b, act.volume, shoulder);
     }
-    face.userData.wearing = wearing && view === 'face';
-    face.userData.alignCollar(player.bones.neck, wall, view);
+    player.pose(b);
+    if (waiting) {
+      const weight = smooth((-t - 1.6) / 0.6);
+      const pitch = act.pitch - (view === 'face' && !shooting ? 0.024 * Math.abs(pan) : 0);
+      neckTarget.setFromEuler(new T.Euler(pitch, act.yaw, act.roll, 'YXZ'));
+      player.head.quaternion.slerp(neckTarget, weight * (acting ? 0.98 : 0.85));
+      if (acting) player.bones.neck.quaternion.slerp(neckTarget, 0.12 * weight);
+    }
+    face.userData.wearing = wearing && view === 'face' && !shooting;
+    face.userData.alignCollar(player.bones.neck, wall, view, act);
     const root = b.hips,
       head = b.head;
     base.position.set(root.x, 0.008, root.z);
@@ -528,6 +542,18 @@ export async function initMatch(container) {
         );
       aim.copy(head).add(V(fx, -0.021 - 0.019 * narrow, fz));
       lens = Math.max(10.9 + narrow * 5.28 + Math.abs(pan) * narrow * 0.48, 7.61 / cam.aspect);
+      if (shooting) {
+        // A single long lens dolly. Aim follows the sternum, leaving room for
+        // the chin to move and the jersey to rise independently of the lens.
+        const q = smooth(setup / setupDuration);
+        const azimuth = 0.35 - 0.38 * q;
+        const range = 2.42 - 0.39 * q;
+        const anchor = V(root.x - 0.027, root.y + 0.745, root.z - 0.09);
+        const drift = 0.0012 * sin(setup * 3.2);
+        pos.copy(anchor).add(V(-sin(azimuth) * range, -0.09 + 0.115 * q + drift, -cos(azimuth) * range));
+        aim.copy(anchor).add(V(-0.009 * (1 - q), -0.05 + 0.034 * q - 0.031 * narrow, 0.015));
+        lens = Math.max(10.4 - 1.22 * q + narrow * 5.65, 7.28 / cam.aspect);
+      }
       close = true;
     } else if (view === 'back') {
       pos.copy(root).add(V(-0.49 + 0.69 * sweep - z * 0.57, 0.155 + z * 0.27, 1.97 + 0.76 * z));

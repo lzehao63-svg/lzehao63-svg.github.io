@@ -38,7 +38,7 @@ function smooth(t) {
 
 // Time is relative to contact with the ball, in seconds. During a hold only
 // the ribcage, head and arms move. Both supporting feet stay fixed.
-export function sampleStrike(seconds, restPose) {
+export function sampleStrike(seconds, restPose, breathing = true) {
   const pose = {};
   let breath;
   if (clip) {
@@ -67,7 +67,7 @@ export function sampleStrike(seconds, restPose) {
     }
     breath = 1;
   }
-  if (breath) {
+  if (breath && breathing) {
     const lift = Math.sin(seconds * 1.87) * 0.006 * breath;
     const swell = Math.cos(seconds * 1.87) * 0.004 * breath;
     for (const key of [

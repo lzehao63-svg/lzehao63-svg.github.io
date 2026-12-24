@@ -4,9 +4,9 @@
 
 ![LEEZY 10 主场](assets/cover.webp)
 
-在终场前主罚一次任意球。观察人墙，切换到主罚视角，在球门上点选目标再射门。可以定格、换机位，或从转播席、跟拍、门内和球路四个角度回看同一次射门。
+在终场前主罚一次任意球。观察人墙，切换到主罚视角，在球门上点选目标再射门。点击射门后，长焦镜头跟随球员寻找目标、深呼吸和低头看球，再切到背后跟拍。可以定格、直接助跑、换机位，或从转播席、跟拍、门内和球路四个角度回看同一次射门。
 
-在[球员特写](https://lzehao63-svg.github.io/?v=15#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 或偏好减少动态效果时，可切换预渲染视角。
+在[球员特写](https://lzehao63-svg.github.io/?v=16#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 或偏好减少动态效果时，可切换预渲染视角，并直接进入助跑。
 
 个人站的[档案](https://lzehao63-svg.github.io/#profile)、[生涯](https://lzehao63-svg.github.io/#career)、[项目](https://lzehao63-svg.github.io/#projects)和[能力](https://lzehao63-svg.github.io/#skills)均可直接进入。点击卡片、公司名、项目或雷达维度会同步切换球场视角。点击球场可以切换本节机位。使用左右键切换章节或调整瞄准位置，Esc 返回首页。
 
@@ -20,6 +20,7 @@
 | `src/match.js` | 多机位、落点、门将、人墙和球路模拟 |
 | `src/player.js`、`src/kit.js`、`src/head.js`、`src/eyewear.js`、`src/motion.js` | 球衣、骨骼、头部细节和动捕重定向 |
 | `src/skin.js`、`src/groom.js` | 皮肤微表面、发片和碎发动态 |
+| `src/performance.js`、`src/curves.js`、`src/lips.js` | 注视落点、眨眼、口型和呼吸动作 |
 | `src/ball.js`、`src/stadium.js` | 比赛用球、草皮、看台和球网形变 |
 | `src/content.js` | 中英文档案、项目和技能 |
 | `src/audio.js` | Web Audio 球场合成音效，默认静音 |
@@ -37,6 +38,12 @@
 - 以已有头模为基础，使用 [eos](https://github.com/patrikhuber/eos/tree/ce984207a51c2edd2e7568a64fec9b98ef61aeed) 的正交相机估计和多视图线性形状拟合，通过八张实拍共同调整同一张网格。使用自定义形变基，随后手工修整侧面轮廓。原始照片、关键点和第三方统计人脸模型均不随网页发布。眼镜为独立的三维部件。
 - [3DDFA_V2](https://github.com/cleardusk/3DDFA_V2/tree/1b6c67601abffc1e9f248b291708aef0e43b55ae) 仅用于本地对比渲染帧的比例，网站不包含其权重或拟合网格。
 - 封面和建模参考采用 AI 辅助创作，角色为个人形象的艺术化近似。原始照片未包含在仓库中。
+
+## 罚球前的表情与镜头
+
+- 用 [Kalidokit FaceSolver](https://github.com/yeemachine/kalidokit/tree/6437947da2f889fdf241b84745b53082f9e881a8/src/FaceSolver) 求解示例中真人小窗的头部姿态，截取转头、回正和低头的相对时序。[MIT 许可](licenses/kalidokit.txt)
+- 从 [Live Link Face 开源样例](https://github.com/alexdjulin/LiveLinkFace-CSV-Retarget-For-Motionbuilder/tree/6492a4a14721ed2c080ae739f453dc667d580f16/anim) 提取眨眼、扫视、眉部、下颌和口唇动作曲线。根据比赛动作重新定时，联动肩、胸、颈、鼻翼和嘴唇。深呼吸与比赛机位由本站编排。[MIT 许可及改动说明](licenses/face-motion.txt)
+- 特写按所选落点计算视线与头部朝向。页面只读取处理后的动作数据，不调用相机，也不加载录制视频。使用 Node.js 24 运行 `node --test tests/performance.mjs` 检查注视、呼吸、暂停与减少动态效果。
 
 ## 开源组件
 

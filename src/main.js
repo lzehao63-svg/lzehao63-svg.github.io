@@ -1,6 +1,7 @@
-import { icon } from './icons.js?v=15';
+import { setupDuration } from './performance.js?v=16';
+import { icon } from './icons.js?v=16';
 
-import { chapter, labels, links, names, number } from './content.js?v=15';
+import { chapter, labels, links, names, number } from './content.js?v=16';
 import { setSound, soundMode, cue } from './audio.js';
 const $ = (s) => document.querySelector(s),
   all = (s) => Array.from(document.querySelectorAll(s));
@@ -209,6 +210,10 @@ let phase = 'intro',
   sceneClock = 0;
 let switchToken = 0;
 const stopAt = 1.59;
+const runStart = -2.53;
+function readingGoal() {
+  return phase === 'flight' && !replay && t < runStart && action === 'behind';
+}
 function switchView() {
   const swipe = $('#wipe');
   if (reduced.matches) return;
@@ -312,6 +317,13 @@ function finishDrag(e) {
 }
 film.addEventListener('lostpointercapture', finishDrag);
 film.addEventListener('pointercancel', finishDrag);
+function broadcastClock() {
+  if (phase === 'intro') return '89:47';
+  if (phase === 'set') return '89:50';
+  if (phase === 'aim') return '89:52';
+  if (phase === 'result') return '89:59';
+  return '89:' + Math.min(59, Math.max(52, 55 + Math.floor((t - runStart) * 0.9)));
+}
 function updateHud() {
   portraitControls();
   $('#director').dataset.replay = replay ? 'yes' : 'no';
@@ -356,6 +368,11 @@ function updateHud() {
           '"><i></i></button>',
       )
       .join('');
+  } else if (readingGoal()) {
+    title = 'LEEZY';
+    note = '10    /    ' + t2('任意球', 'FREE KICK') + '    ·    ' + points[pick + 1];
+    primary = playing ? t2('定格', 'Freeze') : t2('继续', 'Resume');
+    second = t2('直接助跑', 'Run up');
   } else {
     title = live ? viewName[action][lang] : goal ? t2('进球！', 'GOAL!') : t2('门将扑出', 'Saved!');
     note = live
@@ -375,9 +392,9 @@ function updateHud() {
           .join('');
     }
   }
+  $('#director').classList.toggle('preparing', readingGoal());
   $('#score').textContent = goal ? '1 – 0' : '0 – 0';
-  $('#clock').textContent =
-    phase === 'intro' ? '89:47' : phase === 'set' ? '89:50' : aiming ? '89:52' : scoring ? '89:56' : '89:53';
+  $('#clock').textContent = broadcastClock();
   $('#eyebrow').textContent = note;
   $('#callout').textContent = title;
   alt.innerHTML =
@@ -409,7 +426,7 @@ function goPhase(value, angle) {
   }
   if (playing) {
     action = angle || 'behind';
-    t = replay ? -0.82 : -2.53;
+    t = replay ? -0.82 : runStart - (still || reduced.matches ? 0 : setupDuration);
   }
   if (value === 'result') {
     replay = false;
@@ -452,7 +469,12 @@ $('#alt').onclick = () => {
       goPhase('set');
       return;
     }
-    if (phase === 'flight') action = replayViews[(replayViews.indexOf(action) + 1) % replayViews.length];
+    if (readingGoal()) {
+      t = runStart;
+      playing = true;
+      soundMode(mode, playing);
+    } else if (phase === 'flight')
+      action = replayViews[(replayViews.indexOf(action) + 1) % replayViews.length];
     else take = 1 - take;
     last = 0;
     sceneClock = 0;
@@ -485,7 +507,7 @@ function setStill(view) {
   if (el.dataset.variant !== variant) {
     el.dataset.current = view;
     el.dataset.variant = variant;
-    el.style.backgroundImage = 'url("./assets/angles/' + variant + '.webp?v=15")';
+    el.style.backgroundImage = 'url("./assets/angles/' + variant + '.webp?v=16")';
   }
 }
 function fallback() {
@@ -507,7 +529,7 @@ async function prepare() {
   if (pending) return;
   pending = (async () => {
     try {
-      const mod = await import('./match.js?v=15');
+      const mod = await import('./match.js?v=16');
       const test = document.createElement('canvas').getContext('webgl2');
       if (!test) return fallback();
       test.getExtension('WEBGL_lose_context')?.loseContext();
@@ -545,16 +567,25 @@ function draw(now) {
     wall += dt;
     sceneClock += dt;
   }
+  if (moving && readingGoal() && (still || reduced.matches)) {
+    t = runStart;
+    updateHud();
+  }
   if (moving) {
     const prev = t;
+    const wasPreparing = readingGoal();
     t += dt * (replay ? (t < -0.25 ? 0.45 : t < 0.94 ? 0.245 : 0.61) : t < -0.35 ? 1 : 0.72);
+    if (wasPreparing && !readingGoal()) {
+      updateHud();
+      // Broadcast cut from the face to the approach, retaining both match clocks.
+    }
     if (prev < 0 && t >= 0) cue('kick');
     if (prev < 0.87 && t >= 0.87) {
       cue('net');
       goal = pick !== 0;
       $('#score').textContent = goal ? '1 – 0' : '0 – 0';
     }
-    $('#clock').textContent = '89:' + Math.min(56, 53 + Math.floor((t + 2.53) * 0.85));
+    $('#clock').textContent = broadcastClock();
     if (t >= stopAt) {
       goPhase('result');
       switchView();
@@ -573,10 +604,11 @@ function draw(now) {
     }
     if (phase === 'aim') key = 'tunnel';
     if (phase === 'flight') {
-      key = action;
+      key = readingGoal() ? 'face' : action;
       if (replay && action === 'chase' && t < 0.055) key = 'boot';
       if (!replay && action === 'behind' && t > 0.16) key = 'wide';
-      if (key !== lastCamera && lastCamera && key !== 'boot') $('#callout').textContent = viewName[key][lang];
+      if (!readingGoal() && key !== lastCamera && lastCamera && key !== 'boot')
+        $('#callout').textContent = viewName[key][lang];
     }
     if (phase === 'result') {
       key = goal ? 'chase' : 'save';
@@ -621,6 +653,8 @@ function draw(now) {
         live ? pick : 1,
         1 - Math.pow(1 - u, 3),
         wearing,
+        sceneClock,
+        live && readingGoal() ? Math.max(0, t - runStart + setupDuration) : -1,
       );
     } catch (err) {
       console.warn('Scene render failed', err.message);

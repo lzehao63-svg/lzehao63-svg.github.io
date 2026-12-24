@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createHairMaterials } from '../vendor/hair-shader.js?v=15';
+import { createHairMaterials } from '../vendor/hair-shader.js?v=16';
 
 // Each strip is a bundle of fibres. R records strand coverage, G stores
 // distance from the root, and B is an independently sampled strand tone.
@@ -9,10 +9,10 @@ function comb(random) {
   const buf = new Uint8Array(4 * W * H);
   const clamp = (x) => Math.min(1, Math.max(0, x));
   for (let k = 0; k < 8; k++) {
-    const n = k < 5 ? 67 : k < 7 ? 26 : 8;
+    const n = k < 5 ? 53 : k < 7 ? 24 : 10;
     for (let j = 0; j < n; j++) {
       const x0 = (random() + random() * 0.24 - 0.62) * 87,
-        span = 0.71 + random() * 0.28;
+        span = 0.69 + random() * 0.3;
       const skew = (random() - 0.5) * 26,
         wav = random() * 8,
         phase = random() * 6;
@@ -41,27 +41,6 @@ function comb(random) {
   return map;
 }
 
-// Radii sampled from the head at the crown, fringe, temple and occiput.
-// Guides are expressed as (height,radius) pairs, in millimetres.
-const guides = [
-  [0, 146, 34, 142, 70, 119, 98, 85, 114, 58, 112, 32, 109],
-  [30, 145, 34, 140, 68, 116, 100, 86, 115, 53, 114, 28, 111],
-  [55, 145, 30, 138, 55, 107, 91, 74, 104, 50, 104, 25, 93],
-  [78, 143, 26, 133, 47, 106, 82, 79, 96, 51, 101, 20, 90],
-  [96, 142, 22, 133, 44, 101, 80, 73, 96, 50, 99, 24, 92],
-  [107, 142, 20, 129, 48, 97, 87, 68, 98, 31, 92, 13, 84],
-  [123, 142, 17, 122, 63, 90, 93, 52, 99, 15, 95, -26, 79],
-  [150, 141, 15, 120, 70, 84, 100, 42, 116, -4, 108, -51, 76],
-  [180, 141, 14, 121, 69, 82, 105, 39, 117, -7, 109, -57, 74],
-];
-function guide(theta, i) {
-  const a = Math.min(Math.abs(theta), 179.999);
-  const j = guides.findIndex((x) => x[0] > a);
-  const low = guides[j - 1],
-    high = guides[j];
-  return T.MathUtils.lerp(low[i], high[i], (a - low[0]) / (high[0] - low[0]));
-}
-
 export function groom(g, mobile) {
   let seed = 297156;
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -79,7 +58,15 @@ export function groom(g, mobile) {
     const upper = T.MathUtils.smoothstep(y, 0.059, 0.144);
     const blend =
       T.MathUtils.smoothstep(y, 0.01, 0.052) * (1 - T.MathUtils.smoothstep(shade.getX(i), 0.23, 0.45));
-    base.setXYZ(i, x * (1 - 0.098 * blend), y - 0.008 * upper, z * (1 - 0.043 * blend));
+    // Compress the baked crown beneath the roots. Preserve the brow and the ears.
+    const high = T.MathUtils.smoothstep(y, 0.042, 0.083);
+    if (y > 0.085) shade.setX(i, Math.min(shade.getX(i), 0.16));
+
+    const around = T.MathUtils.smoothstep(z, -0.03, 0.083) * T.MathUtils.smoothstep(y, -0.045, 0.043);
+    const browGuard = T.MathUtils.smoothstep(y, 0.036, 0.075);
+    const temple = T.MathUtils.smoothstep(z, -0.079, -0.038);
+    const w = Math.max(high, blend * Math.max(browGuard, temple), around);
+    base.setXYZ(i, x * (1 - 0.192 * w), y - 0.019 * upper, z * (1 - 0.112 * w));
   }
   base.needsUpdate = true;
   g.computeVertexNormals();
@@ -93,11 +80,11 @@ export function groom(g, mobile) {
   function edge(curve, phase) {
     const len = 0.85 + 0.145 * fr(),
       first = 0.02 + fr() * 0.18;
-    const kink = (fr() - 0.5) * 0.013,
+    const kink = (fr() - 0.5) * 0.014,
       br = fr() ** 2;
-    const radius = 0.0019 + 0.0039 * fr();
+    const radius = 0.0025 + 0.005 * fr();
     for (let j = 0; j < 4; j++) {
-      const hue = 0.017 + fr() ** 2 * 0.087,
+      const hue = 0.014 + fr() ** 2 * 0.091,
         u = fr() - 0.5;
       const drift = (fr() - 0.5) * 0.0036;
       const strandEnd = Math.min(0.993, len + 0.021 * fr());
@@ -115,8 +102,8 @@ export function groom(g, mobile) {
         );
         v.addScaledVector(normal, bell * (radius + 0.002 * br) - 0.002 * (1 - bell) + u * 0.001);
 
-        const sheen = br ** 2 * 0.24 * Math.max(0, Math.cos(phase * 0.57 + 11 * t)) ** 8;
-        const q = (hue + sheen + 0.008) * (0.34 + 0.66 * bell);
+        const sheen = br ** 2 * 0.21 * Math.max(0, Math.cos(phase * 0.57 + 11 * t)) ** 8;
+        const q = (hue + sheen + 0.005) * (0.34 + 0.66 * bell);
         if (i) tipIndex.push(tips.length / 3 - 1, tips.length / 3);
         tips.push(v.x, v.y, v.z);
         flexibility.push(t);
@@ -124,58 +111,21 @@ export function groom(g, mobile) {
       }
     }
   }
-  const steps = mobile ? 14 : 19;
-  const count = mobile ? 293 : 357;
-  for (let k = 0; k < count; k++) {
-    const a = ((k * 137.508) % 360) - 180;
-    const front = T.MathUtils.smoothstep(85 - Math.abs(a), 0, 60);
-    const side = a < 1 ? -1 : 1;
-    const fine = k > count * 0.69;
-    const layer = fine ? 2 + rnd() * 7 : delta() * 7;
-    const phase = rnd() * Math.PI * 2;
-    const sway = delta() * 18;
-    const puff = rnd() * 10.5;
-    const guides3 = [];
-    for (let i = 0; i < 6; i++) {
-      const u = i / 5;
-      const bowl = guide(a, 1 + 2 * i),
-        radius = guide(a, 2 + 2 * i);
-      const lift = layer * Math.sin(u * Math.PI * 0.92) + puff * (1 - u) * 0.65;
-      const yaw =
-        ((a +
-          front * (7 * (1 - u) - side * 5 * Math.sin(u * Math.PI) + side * 10 * u + 9 * u ** 3) +
-          sway * (1 - u) +
-          Math.sin(phase + u * 8.5) * 7.1) *
-          Math.PI) /
-        180;
-      const r = radius + lift + delta() * 3;
-      const x = Math.sin(yaw) * r + (1 - u) ** 3 * 6;
-      const z = -Math.cos(yaw) * r - 20 * (1 - u) ** 3;
-      const y =
-        bowl +
-        delta() * 7 -
-        3.5 * Math.abs(Math.cos(yaw)) * Math.sin(u * 2.1) +
-        lift * (1 - u) +
-        (i === 5 ? delta() * 22 + front * 9 + 6 * (1 - T.MathUtils.smoothstep(Math.abs(a), 0, 18)) : 0) +
-        puff * (1 - u) ** 2;
-      const sideHeight = T.MathUtils.smoothstep(y, 12, 60);
-      const parting = 1 - T.MathUtils.smoothstep(Math.abs(x - 8), 0, 16);
-      const slim = 1 - 0.135 * sideHeight;
-      const top = T.MathUtils.smoothstep(y, 79, 153);
-      guides3.push(
-        new V(
-          x * slim,
-          y - 11 * top - top * parting * 1.4 - front * side * 3.2 + (fine ? 3.6 : 0) * top,
-          z * 0.934,
-        ),
-      );
+  const steps = mobile ? 15 : 20;
+  // Compact bundles follow the haircut. Place the widest cards beneath
+  // the flyaways; identical atlas UV lengths on each side would read as a cap.
+  let serial = 0;
+  function bundle(guide, fine, phase, width, loose = false) {
+    const curve = new T.CatmullRomCurve3(guide.map(([x, y, z]) => new V(x, y, z)));
+    serial++;
+    if (loose) {
+      edge(curve, phase);
+      return;
     }
-    const curve = new T.CatmullRomCurve3(guides3);
     const strip = fine ? 5 + Math.floor(rnd() * 3) : Math.floor(rnd() * 5);
-    const width = (fine ? 10 : 16) * (1 + rnd() * 0.5);
     let normal = new V();
-    const roll = delta() * 1.5;
-    if (fine || k % 2 === 0) edge(curve, phase);
+    const roll = delta() * 1.1;
+    if (fine || serial % 2 === 0) edge(curve, phase);
     for (let m = 0; m <= steps; m++) {
       const t = m / steps;
       const p = curve.getPoint(t),
@@ -197,18 +147,286 @@ export function groom(g, mobile) {
       if (m) idx.push(j - 2, j - 1, j, j, j - 1, j + 1);
     }
   }
-  // Finish the short sideburns and nape. These follow the contours instead of the long fringe.
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 11; i++) {
-      const dy = (fr() - 0.5) * 0.012;
-      const s = fr() * 0.011;
-      const root = new V(side * (0.066 + 0.008 * fr()), 0.053 + dy, -0.064 + s * 0.9);
-      const v = new V(side * (0.07 + fr() * 0.002), 0.024 + dy, -0.047 + s * 0.85);
-      const tip = new V(side * (0.068 + fr() * 0.003), -0.001 + dy, -0.047 + s * 0.92);
-      const end = new V(side * (0.064 + fr() * 0.003), -0.008 + dy * 0.67, -0.048 + s * 0.97);
-      const curve = new T.CatmullRomCurve3([root, v, tip, end].map((pt) => pt.multiplyScalar(1000)));
-      edge(curve, fr() * 3);
+
+  // The roots lie on a short diagonal part instead of a common centre.
+  // Heights are relative to the eye plane, in millimetres.
+  for (const side of [1, -1]) {
+    const n = mobile ? 46 : 68;
+    for (let i = 0; i < n; i++) {
+      const u = (i * 0.618033989) % 1;
+      const fine = i > n * 0.65,
+        air = i > n * 0.92;
+      const lift = (fine ? 1 + rnd() * 7 : delta() * 7) + Math.sin(u * 12.5) * 3.5;
+      const skew = delta() * 9;
+      const start = 11 - 13 * u + delta() * 8;
+      const wave = delta() * 10;
+      const twist = delta() * 15;
+      const offset = side > 0 ? -2 : 2;
+      bundle(
+        [
+          [start, 117 - 14 * u, -59 + 113 * u],
+          [start + side * (18 + delta() * 18), 133 + lift + offset - 8 * u, -65 + 117 * u + skew],
+          [side * (45 + lift * 0.8), 117 + lift + wave + offset, -62 + 121 * u + wave],
+          [side * (63 + lift), 88 + lift * 0.6 + skew, -53 + 120 * u + skew],
+          [side * (72 + lift), 65 + wave, -42 + 105 * u + skew],
+          [side * (70 + lift * 0.66), 44 + wave, -34 + 87 * u + twist],
+          [
+            side * (71 + lift * 0.25),
+            16 + wave + delta() * 20 - Math.max(0, u - 0.78) * 117,
+            -31 + 81 * u + twist * 1.3,
+          ],
+        ],
+        fine,
+        rnd() * 6.28,
+        (fine ? 8 : 14) + rnd() * 5,
+        air,
+      );
     }
+    // Fine nape edge and shorter face-framing locks just above the ear.
+    for (let i = 0; i < 20; i++) {
+      const z = -65 + rnd() * 32,
+        y = delta() * 12,
+        shift = delta() * 9;
+      bundle(
+        [
+          [side * 56, 75 + y, z - 7],
+          [side * 68, 50 + y, z - 3],
+          [side * 73, 30 + y, z + 2],
+          [side * 72, 12 + y, z + 4],
+          [side * 67, -6 + y, z + shift + 7],
+        ],
+        i % 2 === 1,
+        rnd() * 6,
+        6 + rnd() * 5,
+        i % 4 === 0,
+      );
+    }
+  }
+  // Layered occipital fall with tapered clumps below the crown.
+  for (let i = 0; i < (mobile ? 82 : 112); i++) {
+    const t = ((i * 0.61803399) % 1) * 2 - 1,
+      a = t * 1.25;
+    const fine = i % 4 === 0,
+      spread = fine ? rnd() * 7 : delta() * 7;
+    const dx = delta() * 15,
+      p = delta() * 9;
+    const guide = [
+      [12, 108, 11],
+      [27, 126, 44],
+      [52, 103, 81],
+      [73, 61, 101],
+      [79, 23, 106],
+      [75, -16, 99],
+      [62, -51, 80],
+    ];
+    const g = guide.map(([rx, y, rz], k) => {
+      const f = k / 6,
+        s = Math.sin(f * 3.14);
+      let theta = a + Math.sin(f * 8 + p) * 0.063;
+      return [
+        (rx + spread) * Math.sin(theta) + dx * s + 6 * (1 - f),
+        y + spread * (1 - f) + p + f * f * (t * t * 30 + delta() * 14),
+        (rz + spread) * Math.cos(theta) + s * delta() * 6,
+      ];
+    });
+    bundle(g, fine, rnd() * 6, (fine ? 7 : 14) + rnd() * 6, i % 21 === 0);
+  }
+  // Two asymmetric banks on the forehead with a gap offset to one side.
+  // A few longer tendrils are free to cross the forehead independently.
+  for (const side of [-1, 1]) {
+    const n = mobile ? 35 : 43;
+    for (let i = 0; i < n; i++) {
+      const u = (i * 0.618033989) % 1,
+        fine = i >= n * 0.48,
+        loose = i > n * 0.81;
+      const dx = delta() * 13,
+        dy = delta() * 12,
+        fly = fine ? 2 + rnd() * 9 : delta() * 8;
+      const offset = side > 0 ? 1 : 5;
+      const start = 11 + dx * 0.32,
+        end = 10 + side * (u * 42 + 30) + dx * 1.1;
+      const drop = (fine ? 15 : 22) + delta() * 16 + 4 * Math.cos(u * 17) + (side < 0 ? 3 : 0);
+      const z = -102 + 31 * u * u;
+      const lift = fly + offset - 9 * u;
+      const sway = side * (5 + delta() * 7);
+      bundle(
+        [
+          [start, 111, -53 + u * 16],
+          [start + side * (4 + u * 19) + dx, 133 + lift, -64 + u * 13],
+          [11 + side * (15 + u * 30) + dx, 116 + lift + dy, -92 + u * u * 20 - fly],
+          [10 + side * (13 + u * 40) + dx, 94 + lift + dy, z - 3 - fly],
+          [end - sway * 1.5, 77 + dy, z - 5 - fly],
+          [end - sway * 0.6, 53 + drop * 0.54 + dy, z - 5 - fly * 0.78],
+          [end + sway, 26 + drop + offset * 0.18, z + 3 - fly * 0.7],
+        ],
+        fine,
+        rnd() * 6,
+        (fine ? 5 : 11) + rnd() * 4,
+        loose,
+      );
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const t = rnd(),
+      z = delta() * 4;
+    bundle(
+      [
+        [14, 110, -78],
+        [14 + delta() * 17, 104, -100],
+        [7 + t * 12, 78, -114 + z],
+        [7 - t * 20, 54 + t * 10, -108 + z],
+        [-12 - t * 14, 43 + delta() * 15, -101 + z],
+      ],
+      true,
+      rnd() * 6,
+      3,
+      i > 2,
+    );
+  }
+  // The upper temples meet the fringe diagonally, short strands point toward the ear.
+  for (const side of [-1, 1]) {
+    const n = mobile ? 35 : 46;
+    for (let i = 0; i < n; i++) {
+      const f = (i * 0.618033989) % 1;
+      const lift = i > n * 0.75 ? rnd() * 7 + 1 : delta() * 10;
+      const dy = delta() * 16,
+        dx = delta() * 9;
+      const S = side * 0.96;
+      bundle(
+        [
+          [S * 19, 119, -58 + 8 * f],
+          [S * (31 + lift), 126 + dy, -71 + 12 * f],
+          [S * (48 + lift), 114 - 4 * f + dy, -89 + 22 * f],
+          [S * (58 + lift + 5 * f), 84 + dy, -87 + 32 * f + dx],
+          [S * (65 + lift + 7 * f), 62 + dy, -79 + 41 * f + dx],
+          [S * (72 + lift), 43 + dy, -67 + 51 * f + dx],
+          [S * (70 + lift * 0.56), 27 + dy + delta() * 19, -50 + 52 * f + dx * 0.5],
+        ],
+        i > n * 0.58,
+        fr() * 6,
+        9 + rnd() * 6,
+        i > n * 0.88,
+      );
+    }
+  }
+  // Closer, finer locks cross the part. Start below the surface and fan
+  // them clear of the skin so the light travels over curved fibres.
+  for (let i = 0; i < (mobile ? 31 : 44); i++) {
+    const t = rnd(),
+      sign = t > 0.47 ? 1 : -1;
+    const group = i % 5;
+    const shift = delta() * 8,
+      f = fr(),
+      fly = delta() * 9;
+    const x = 6 + shift * 0.8,
+      y = 128 + f * 9;
+    const bend = sign * (22 + 13 * f);
+    const low = 16 + (i % 2 === 0 ? -18 : -5) * f + delta() * 20;
+    const drift = sign * 31 + Math.cos(group * 0.71) * 8 + shift;
+    bundle(
+      [
+        [x + 5, 112, -35],
+        [x + delta() * 7, y, -51 + shift],
+        [x + bend * 0.53, 129 + fly, -73 + shift],
+        [x + bend * 0.7, 115 + 6 * f, -97 + shift],
+        [x + bend * 0.86 + 4, 94 + shift, -101 - fly * 0.8],
+        [x + drift, 62 + f * 16, -112 - fly],
+        [6 + sign * 38 + (low - 12) * 0.46, 44 + (i % 3) * 5 + shift * 1.3, -98 + shift],
+      ],
+      i % 9 !== 0,
+      rnd() * 6,
+      4 + rnd() * 3,
+      i % 2 === 1,
+    );
+  }
+  // Off-centre crown cowlick and scattered contour strands.
+  for (let i = 0; i < 58; i++) {
+    const s = i % 2 === 0 ? 1 : -1;
+    const t = rnd(),
+      r = delta() * 11,
+      phase = t * 6.28;
+    const z = -86 + t * 152;
+    if (i < 13) {
+      bundle(
+        [
+          [11, 108, -57],
+          [22 + r, 135 + r, -63 + r],
+          [19 + r, 119 + r, -94 + r * 0.7],
+          [22 + r, 91 + r, -102 + r],
+          [28 + r, 76 + r, -104 + r],
+          [27 + r, 46 + r, -98 - r],
+        ],
+        i % 3 !== 0,
+        phase,
+        8 + rnd() * 4,
+        false,
+      );
+    } else {
+      const ge = [
+        [5, 121, -52 + 91 * t],
+        [s * 22, 135 + r, -54 + 89 * t],
+        [s * 49, 117 + r, z * 0.84],
+        [s * 67, 94 + r, z * 0.76 + r],
+        [s * (74 + r), 60 + r, z * 0.61 + r],
+        [s * (69 + r), 37 + r, z * 0.65 + r],
+      ];
+      const hair = new T.CatmullRomCurve3(ge.map(([x, y, z]) => new V(x, y, z)));
+      edge(hair, phase);
+    }
+  }
+  // Forward strands start behind the part and curve across the highest
+  // point of the head. Broad inner cards prevent exposed polygon edges.
+  for (let j = 0; j < 21; j++) {
+    const s = delta() * 16,
+      dr = delta() * 7;
+    const x = 9 + s;
+    bundle(
+      [
+        [x, 108, -25],
+        [x - 6, 128 + dr, -50],
+        [x, 125 + dr, -78],
+        [x + 5, 109 + dr, -98],
+        [x - 12 + dr * 2, 98, -102],
+        [x - 38 + dr, 79 + s * 0.69, -102],
+        [x - 46 + dr, 58 + s, -93],
+      ],
+      j > 9,
+      rnd() * 6.28,
+      j < 11 ? 11 : 5,
+    );
+  }
+  // Soft individual strands interlace the broken fringe.
+  for (let j = 0; j < 14; j++) {
+    const f = fr(),
+      k = delta() * 6;
+    const x = 9 + f * 25;
+    bundle(
+      [
+        [10, 124, -64],
+        [x, 106 + k, -91],
+        [x + 5, 80 + k, -109],
+        [x + k * 2, 64 + k, -112],
+        [x - k * 1.4 - 9, 42 + 8 * Math.sin(j) + k, -101],
+      ],
+      true,
+      fr() * 6,
+      3,
+      j % 11 !== 0,
+    );
+  }
+  for (let i = 0; i < 21; i++) {
+    const sign = i % 3 === 1 ? -1 : 1,
+      f = rnd(),
+      m = delta() * 8;
+    const guide = [
+      [10, 124, -44],
+      [13 + sign * 6, 119, -79],
+      [13 + sign * 15, 105, -98],
+      [10 + sign * 20 + m, 81, -109],
+      [8 + sign * 24 * f + m * 1.7, 58 + m * 2, -109 + m],
+      [12 + sign * (30 * f + 3), 42 + m * 3, -103 + f * 8],
+    ];
+    edge(new T.CatmullRomCurve3(guide.map(([a, b, c]) => new V(a, b, c))), 6 * rnd());
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
@@ -219,12 +437,12 @@ export function groom(g, mobile) {
   const { outer } = createHairMaterials(T, null, {
     mode: 'a2c',
     atlas,
-    color: '#463024',
-    density: 1.42,
+    color: '#35261e',
+    density: 1.12,
     rootDarkening: 0.47,
     seedVariation: 0.95,
-    roughness: 0.49,
-    roughnessFloor: 0.41,
+    roughness: 0.55,
+    roughnessFloor: 0.48,
   });
   const patch = outer.onBeforeCompile;
   outer.onBeforeCompile = (shader, renderer) => {
@@ -236,6 +454,10 @@ export function groom(g, mobile) {
        float shaftEdge=1.-abs(dot(normal,normalize(vViewPosition)));
        float tipLight=smoothstep(.04,.56,normal.y);
        outgoingLight+=vec3(.019,.017,.016)*tipLight*shaftEdge*shaftEdge;
+       float silver=dot(outgoingLight,vec3(.27,.61,.12));
+       outgoingLight=mix(outgoingLight,vec3(1.,.85,.72)*silver,.52);
+       outgoingLight*=.57+.39*hairCoverage;
+       outgoingLight+=vec3(.0035,.0025,.0014)*hairSeed;
        #include <opaque_fragment>
       `,
     );
@@ -246,8 +468,8 @@ export function groom(g, mobile) {
       'if(diffuseColor.a < .07) discard;',
     );
   };
-  outer.specularIntensity = 0.71;
-  outer.anisotropy = 0.62;
+  outer.specularIntensity = 0.44;
+  outer.anisotropy = 0.56;
   outer.anisotropyRotation = 1.5;
   const mesh = new T.Mesh(geometry, outer);
   const tipsMesh = new T.BufferGeometry();
@@ -257,7 +479,7 @@ export function groom(g, mobile) {
   mesh.add(
     new T.LineSegments(
       tipsMesh,
-      new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.46, depthWrite: false }),
+      new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false }),
     ),
   );
   // Damp the free ends in head coordinates. Cards and silhouette hairs
