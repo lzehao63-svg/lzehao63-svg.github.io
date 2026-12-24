@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { photo } from './head.js?v=16';
+import { photo } from './head.js?v=17';
 
 // Keep both projections in bind space. Skinning moves the folds and lettering
 // with the torso. The original neural colour fills the underarms and sides.
@@ -202,6 +202,8 @@ export async function matchKit() {
     // Fill from the opposing light banks, masked to the darker folds.
     float shade=1.-smoothstep(.011,.075,outgoingLight.g);
     outgoingLight+=base*vec3(.19,.24,.29)*cloth*shade*(1.-foil);
+    // Keep shadowed fingers lit by the same warm bounce as the jaw.
+    outgoingLight+=vec3(.068,.028,.016)*shade*skin*arm;
     outgoingLight+=gild*(foil*(.122+.076*(1.-smoothstep(.043,.21,outgoingLight.g)))+.034*warmth);
     #include <opaque_fragment>
    `,

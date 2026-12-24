@@ -6,17 +6,23 @@
 
 在终场前主罚一次任意球。观察人墙，切换到主罚视角，在球门上点选目标再射门。点击射门后，长焦镜头跟随球员寻找目标、深呼吸和低头看球，再切到背后跟拍。可以定格、直接助跑、换机位，或从转播席、跟拍、门内和球路四个角度回看同一次射门。
 
-在[球员特写](https://lzehao63-svg.github.io/?v=16#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 或偏好减少动态效果时，可切换预渲染视角，并直接进入助跑。
+在[自由跑动](https://lzehao63-svg.github.io/?v=17#walk)中，用 WASD 或方向键在场地内移动。按住 Shift 加速，按 V 切换全身跟拍和球员特写，按 Esc 回到任意球。手机用左下角摇杆，推到外圈加速。自由跑动使用 WebGL 2，只控制球员走跑，带球与对抗不在这一模式内。
+
+在[球员特写](https://lzehao63-svg.github.io/?v=17#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 时会显示预渲染视角。开启系统的减少动态效果时，跳过射门前的特写并关闭头发惯性。
 
 个人站的[档案](https://lzehao63-svg.github.io/#profile)、[生涯](https://lzehao63-svg.github.io/#career)、[项目](https://lzehao63-svg.github.io/#projects)和[能力](https://lzehao63-svg.github.io/#skills)均可直接进入。点击卡片、公司名、项目或雷达维度会同步切换球场视角。点击球场可以切换本节机位。使用左右键切换章节或调整瞄准位置，Esc 返回首页。
 
 ## 本地预览
+
+在 Node.js 24 中运行 `node --test tests/*.mjs` 检查转头、眨眼、呼吸、走跑、场地边界与毛发惯性。
 
 运行 `python3 -m http.server 8080` 后访问 [localhost:8080](http://localhost:8080/)。GitHub Pages 直接发布 main 分支根目录。所有运行依赖自托管，不需要安装 npm 包或配置密钥。
 
 | 模块 | 作用 |
 | --- | --- |
 | `src/main.js` | 交互状态、转播图形、射门、回放和页面导航 |
+| `src/training.js`、`src/stride.js`、`src/stride-data.js` | 按键与摇杆、加减速、步态过渡及脚部接地 |
+| `src/hair-springs.js`、`src/spring-joint.js` | 发根定位、分区弹簧和发梢约束 |
 | `src/match.js` | 多机位、落点、门将、人墙和球路模拟 |
 | `src/player.js`、`src/kit.js`、`src/head.js`、`src/eyewear.js`、`src/motion.js` | 球衣、骨骼、头部细节和动捕重定向 |
 | `src/skin.js`、`src/groom.js` | 皮肤微表面、发片和碎发动态 |
@@ -31,6 +37,7 @@
 
 - [Mint · Footballer Character](https://mint.gg/free-3d-models/footballer-character) 以 CC0 1.0 发布。用于场上其他球员，以及主罚球员的球鞋和脚踝下段。
 - [CMU Graphics Lab Motion Capture Database](https://github.com/una-dinosauria/cmu-mocap/tree/master/data/010) 的 10_06 和 10_03 组合为主罚动作。Bruce Hahne 转为 BVH，[使用说明](https://github.com/una-dinosauria/cmu-mocap/blob/master/READMEFIRST.txt#L170-L184)。本站使用经过重定向和触地修正的关节数据。
+- 自由跑动采用同一数据库的 [02_01 步行](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/002/02_01.bvh) 与 [09_01 跑步](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/009/09_01.bvh)，双脚承重时刻对齐后按移动距离推进步态。
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - 使用 Tripo AI 与 Stability AI 的 [TripoSR](https://github.com/VAST-AI-Research/TripoSR) 和[公开权重](https://huggingface.co/stabilityai/TripoSR)在本地分别重建身体与头部。上游项目采用 [MIT 许可](licenses/triposr.txt)。
 - `assets/athlete.glb` 为绑定后的身体。运行时单独载入 `assets/portrait15.bin`，在头部关节上装配脸、后脑与发束。眼睑用贴合面部网格的形态键控制。眨眼和视线由程序驱动。身体和头部的正反面纹理由 WebGL 在模型空间合成。号码、布料、雨水和皮肤的效果均依赖网页着色器。
@@ -47,7 +54,8 @@
 
 ## 开源组件
 
-- 头发使用 [Three.js Hair Shader](https://github.com/creategamecharacters/threejs-hair-shader/tree/f0d6cf0d4d309c55b9c5d11370e0a04d04ad05d3) 的 WebGL 发片材质，保留[原始库](vendor/hair-shader.js)和 [MIT 许可](licenses/hair-shader.txt)。用头模轮廓生成发片，发根固定，发梢随头部运动轻微摆动。
+- 头发使用 [Three.js Hair Shader](https://github.com/creategamecharacters/threejs-hair-shader/tree/f0d6cf0d4d309c55b9c5d11370e0a04d04ad05d3) 的 WebGL 发片材质，保留[原始库](vendor/hair-shader.js)和 [MIT 许可](licenses/hair-shader.txt)。刘海和两鬓使用渐细的发片、半透明碎发和沿发丝方向的高光。
+- 毛发运动采用 [pixiv/three-vrm 的 VRMSpringBoneJoint](https://github.com/pixiv/three-vrm/blob/d381848d37a6342b9e4b0c1dc94a91e0d0b95648/packages/three-vrm-springbone/src/VRMSpringBoneJoint.ts)，从上游 TypeScript 编译，复用本站 Three.js，附 [MIT 许可](licenses/three-vrm.txt)。九组导向骨骼跟随头部的世界坐标和旋转，固定 120 Hz 步进。顶点按相邻导向骨骼插值，根部固定，外层发梢额外响应跑速。
 - 眼睛用 [Procedural Eyeball Shader](https://github.com/lighttransport/procedural-eyeball-shader/tree/f195a97af32db9d0a32993122b4a63b2540563d3) 的 `color.frag` 在本机生成纹理。头模着色器按眼窝局部坐标绘制虹膜、眼白、角膜反光和泪线，眼睑网格负责闭合。[MIT 许可](licenses/iris.txt)
 - [three.ws](https://github.com/nirholas/three.ws/tree/76a3f0b029b03e9a0ab6ffc48f92d87fb56bcdce/src/shared/realism) 提供了皮肤微表面、透光着色和扩散核。用上游脚本生成毛孔与细纹贴图，将皮肤采样适配到头模的局部坐标，使用纹理的多级采样近似颜色扩散。[Apache-2.0](licenses/three-ws.txt) · [NOTICE](licenses/three-ws-NOTICE.txt)
 

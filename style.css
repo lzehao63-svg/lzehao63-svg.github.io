@@ -119,7 +119,7 @@ ul {
 .poster,
 .standin {
   z-index: -4;
-  background: #0a1115 url('./assets/cover.webp?v=16') 56% 20% / cover no-repeat;
+  background: #0a1115 url('./assets/cover.webp?v=17') 56% 20% / cover no-repeat;
 }
 .wash {
   z-index: -3;
@@ -1113,7 +1113,7 @@ body:not([data-mode='home']) .home {
   justify-content: space-between;
   background:
     linear-gradient(100deg, #121007ad, transparent 85%),
-    url('./assets/cover.webp?v=16') center 32% / cover;
+    url('./assets/cover.webp?v=17') center 32% / cover;
   border: 1px solid #eccc8859;
 }
 .player-card:after {
@@ -1639,7 +1639,7 @@ time,
   gap: 15px;
 }
 .frame.f0 {
-  background: url('./assets/cover.webp?v=16') 95% 42%/126% auto no-repeat;
+  background: url('./assets/cover.webp?v=17') 95% 42%/126% auto no-repeat;
 }
 #director {
   position: absolute;
@@ -2302,6 +2302,165 @@ time,
 @media (prefers-reduced-motion: reduce) {
   .portrait-tools,
   .portrait-tools button {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Practice on the same pitch and switch back to the set piece. */
+#roam {
+  position: absolute;
+  left: var(--pad);
+  top: calc(clamp(20px, 4.7vh, 64px) + 90px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  height: 42px;
+  font-weight: 550;
+  color: white;
+  border: 1px solid #fff3;
+  background: #07111ec2;
+  backdrop-filter: blur(12px);
+  border-radius: 6px;
+  transition:
+    background 0.24s,
+    border-color 0.24s,
+    transform 0.24s;
+  animation: appear 0.32s var(--ease);
+}
+#roam i {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+}
+#roam:hover {
+  background: #101c27;
+  border-color: var(--gold);
+  transform: scale(1.035);
+}
+#roam:active {
+  transform: scale(0.96);
+}
+#director kbd {
+  display: inline-block;
+  padding: 3px 6px;
+  border: 1px solid #fff5;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #080d17a8;
+  color: #f9e3bf;
+  font: 12px/1.2 var(--mono);
+  letter-spacing: 0.07em;
+}
+#director[data-phase='walk'] .lower {
+  padding-left: 16px;
+  gap: 7px;
+}
+#director[data-phase='walk'] #options {
+  gap: 9px;
+}
+#director[data-phase='walk'] #eyebrow {
+  display: none;
+}
+#director[data-phase='walk'] #callout {
+  font-size: clamp(30px, 3.2vw, 49px);
+  font-family: var(--big);
+  transform: skewX(-7deg);
+}
+#stick {
+  display: none;
+}
+#film.training {
+  touch-action: none;
+  user-select: none;
+}
+@media (pointer: coarse), (max-width: 850px) {
+  #roam kbd {
+    display: none;
+  }
+  #roam {
+    top: calc(clamp(20px, 4.7vh, 64px) + 84px);
+    padding: 0 11px;
+    height: 38px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  #director[data-phase='walk'] .lower {
+    display: none;
+  }
+  #director[data-phase='walk'] .hud {
+    left: auto;
+    right: var(--pad);
+    width: auto;
+    bottom: max(28px, env(safe-area-inset-bottom));
+  }
+  #director[data-phase='walk'] .verbs {
+    display: grid;
+    gap: 10px;
+    min-width: 125px;
+  }
+  #director[data-phase='walk'] .verbs button {
+    padding: 0 13px;
+    height: 44px;
+    font-size: 14px;
+  }
+  #stick {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    left: calc(var(--pad) + 8px);
+    bottom: max(24px, env(safe-area-inset-bottom));
+    border-radius: 50%;
+    width: 106px;
+    height: 106px;
+    background: radial-gradient(circle, #050d19aa 45%, #0a16286b 48%, #0c162286);
+    border: 1px solid #ffffff70;
+    pointer-events: auto;
+    touch-action: none;
+    box-shadow:
+      0 8px 33px #0004,
+      inset 0 0 0 6px #0002;
+    transition:
+      background-color 0.25s,
+      border-color 0.25s;
+    animation: appear 0.25s var(--ease);
+  }
+  #stick i {
+    display: block;
+    width: 43px;
+    height: 43px;
+    border-radius: 50%;
+    background: linear-gradient(130deg, #ffe7bc, #dfa34d);
+    border: 1px solid #ffe5aa;
+    box-shadow: 0 4px 15px #05090ea6;
+    transition: transform 0.23s var(--ease);
+  }
+  #stick.held {
+    border-color: var(--gold);
+    background-color: #f7b96129;
+  }
+  #stick.held i {
+    transition: none;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #roam {
+    top: 63px;
+  }
+  #director[data-phase='walk'] .hud {
+    bottom: 15px;
+  }
+  #stick {
+    bottom: 14px;
+    width: 92px;
+    height: 92px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #stick,
+  #stick i,
+  #roam {
     animation: none;
     transition: none;
   }

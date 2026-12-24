@@ -1,7 +1,8 @@
-import { setupDuration } from './performance.js?v=16';
-import { icon } from './icons.js?v=16';
+import { createRunner, directionKeys, trainingInput } from './training.js?v=17';
+import { setupDuration } from './performance.js?v=17';
+import { icon } from './icons.js?v=17';
 
-import { chapter, labels, links, names, number } from './content.js?v=16';
+import { chapter, labels, links, names, number } from './content.js?v=17';
 import { setSound, soundMode, cue } from './audio.js';
 const $ = (s) => document.querySelector(s),
   all = (s) => Array.from(document.querySelectorAll(s));
@@ -301,6 +302,27 @@ $('#eyewear').onclick = () => {
   });
 };
 const film = $('#film');
+const runner = createRunner(),
+  controls = trainingInput($('#stick'));
+function freeRun(on) {
+  const dest = on ? 'walk' : 'film';
+  history.replaceState(history.state, '', location.pathname + location.search + '#' + dest);
+  if (on) runner.reset();
+  else controls.clear();
+  goPhase(on ? 'walk' : 'intro');
+  $('.exit').focus({ preventScroll: true });
+}
+$('#roam').onclick = () => transition(() => freeRun(true));
+function changeTracking() {
+  transition(() => {
+    runner.state.zoom = !runner.state.zoom;
+    last = 0;
+    updateHud();
+    changed = true;
+    drawNow();
+  });
+}
+
 film.addEventListener('pointerdown', (e) => {
   if (!closeUp() || e.button !== 0 || !e.isPrimary || e.target.closest('button')) return;
   dragging = { id: e.pointerId, x: e.clientX, start: rotation };
@@ -328,6 +350,11 @@ function updateHud() {
   portraitControls();
   $('#director').dataset.replay = replay ? 'yes' : 'no';
 
+  const walking = phase === 'walk';
+  $('#roam').hidden = phase !== 'intro' || still;
+  $('#stick').hidden = !walking;
+  film.classList.toggle('training', walking);
+  setLabel(film, walking ? t2('自由跑动', 'Free roam') : t2('互动任意球', 'Interactive free kick'));
   const scoring = phase === 'result',
     aiming = phase === 'aim',
     live = phase === 'flight';
@@ -341,7 +368,20 @@ function updateHud() {
   const points = [t2('左上角', 'Top left'), t2('中路', 'Centre'), t2('右上角', 'Top right')];
   opts.innerHTML = '';
   $('.spots').innerHTML = '';
-  if (phase === 'intro') {
+  if (walking) {
+    title = 'LEEZY';
+    note = t2('自由跑动', 'FREE ROAM');
+    primary = t2('回到罚球', 'Free kick');
+    second = runner.state.zoom ? t2('全身跟拍', 'Full body') : t2('球员特写', 'Close-up');
+    opts.innerHTML =
+      '<kbd>WASD</kbd>' +
+      t2('移动', 'Move') +
+      '<kbd>Shift</kbd>' +
+      t2('加速', 'Sprint') +
+      '<kbd>V</kbd>' +
+      t2('换机位', 'Camera');
+    $('#onair').textContent = t2('自由跑动', 'FREE ROAM');
+  } else if (phase === 'intro') {
     title = 'LEEZY';
     note = t2('10    /    李泽昊     ·     任意球', '10    /    LI ZEHAO     ·     FREE KICK');
     primary = t2('观察人墙', 'Read the wall');
@@ -394,7 +434,7 @@ function updateHud() {
   }
   $('#director').classList.toggle('preparing', readingGoal());
   $('#score').textContent = goal ? '1 – 0' : '0 – 0';
-  $('#clock').textContent = broadcastClock();
+  $('#clock').textContent = walking ? '89:47' : broadcastClock();
   $('#eyebrow').textContent = note;
   $('#callout').textContent = title;
   alt.innerHTML =
@@ -420,7 +460,7 @@ function goPhase(value, angle) {
   take = value === 'intro' && location.hash === '#face' ? 1 : 0;
   playing = value === 'flight';
   replay = !!angle;
-  if (value === 'intro' || value === 'aim' || value === 'set') {
+  if (value === 'intro' || value === 'aim' || value === 'set' || value === 'walk') {
     goal = false;
     t = -3.55;
   }
@@ -449,6 +489,10 @@ function hold() {
 }
 function advance() {
   if (!ready) return;
+  if (phase === 'walk') {
+    transition(() => freeRun(false));
+    return;
+  }
   if (phase === 'flight') {
     hold();
     return;
@@ -459,6 +503,10 @@ function advance() {
 }
 $('#advance').onclick = advance;
 $('#alt').onclick = () => {
+  if (phase === 'walk') {
+    changeTracking();
+    return;
+  }
   if (phase === 'result') {
     navigate('projects');
     return;
@@ -507,13 +555,14 @@ function setStill(view) {
   if (el.dataset.variant !== variant) {
     el.dataset.current = view;
     el.dataset.variant = variant;
-    el.style.backgroundImage = 'url("./assets/angles/' + variant + '.webp?v=16")';
+    el.style.backgroundImage = 'url("./assets/angles/' + variant + '.webp?v=17")';
   }
 }
 function fallback() {
   document.body.classList.add('fallback');
   game = null;
   ready = still = true;
+  if (mode === 'film' && phase === 'walk') freeRun(false);
   $('#render').replaceChildren();
   $('#loading').hidden = true;
   changed = true;
@@ -529,7 +578,7 @@ async function prepare() {
   if (pending) return;
   pending = (async () => {
     try {
-      const mod = await import('./match.js?v=16');
+      const mod = await import('./match.js?v=17');
       const test = document.createElement('canvas').getContext('webgl2');
       if (!test) return fallback();
       test.getExtension('WEBGL_lose_context')?.loseContext();
@@ -555,9 +604,10 @@ function draw(now) {
   if (mode === 'home' || document.hidden) return;
   const live = mode === 'film',
     moving = live && phase === 'flight' && playing;
-  const active = moving || (!reduced.matches && !still && (!live || phase !== 'flight'));
+  const walking = live && phase === 'walk' && !still;
+  const active = walking || moving || (!reduced.matches && !still && (!live || phase !== 'flight'));
   if (!active && !changed) return;
-  if (!changed && now - lastDraw < (moving ? 14 : 40)) {
+  if (!changed && now - lastDraw < (moving || walking ? 14 : 40)) {
     drawNow();
     return;
   }
@@ -594,6 +644,11 @@ function draw(now) {
   let key,
     time = t;
   if (live) {
+    if (walking) {
+      key = 'walk';
+      time = -3.55;
+      controls.update(runner, dt);
+    }
     if (phase === 'intro') {
       key = take ? 'face' : 'back';
       time = -5.3 + Math.sin(wall * 0.85) * 1.26;
@@ -655,6 +710,7 @@ function draw(now) {
         wearing,
         sceneClock,
         live && readingGoal() ? Math.max(0, t - runStart + setupDuration) : -1,
+        walking ? runner.state : null,
       );
     } catch (err) {
       console.warn('Scene render failed', err.message);
@@ -673,6 +729,7 @@ function draw(now) {
 }
 let departure = 0;
 function route(next, index = 0, selected = 0) {
+  controls.clear();
   const before = mode;
   if (before === 'folio' && next === 'folio') {
     selectPage(index, selected);
@@ -717,7 +774,8 @@ function route(next, index = 0, selected = 0) {
   panel.classList.remove('closing');
   if (next === 'film') {
     pick = 1;
-    goPhase('intro');
+    runner.reset();
+    goPhase(location.hash === '#walk' && !still ? 'walk' : 'intro');
     $('.exit').focus({ preventScroll: true });
   } else {
     playing = false;
@@ -730,7 +788,7 @@ function route(next, index = 0, selected = 0) {
   cue('enter');
   prepare();
 }
-const paths = ['film', 'face', ...links];
+const paths = ['film', 'face', 'walk', ...links];
 function navigate(target, selected = 0) {
   const url = location.pathname + location.search + (target ? '#' + target : '');
   if (mode === 'home' && target) history.pushState({ own: true, selected }, '', url);
@@ -741,7 +799,7 @@ function readRoute() {
   const key = location.hash.slice(1);
   if (paths.includes(key))
     route(
-      key === 'film' || key === 'face' ? 'film' : 'folio',
+      key === 'film' || key === 'face' || key === 'walk' ? 'film' : 'folio',
       Math.max(0, links.indexOf(key)),
       history.state?.selected ?? 0,
     );
@@ -805,6 +863,29 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (mode === 'home' || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (mode === 'film' && ready && !still) {
+    const wasd = directionKeys.includes(e.code);
+    if (phase === 'intro' && wasd && !e.repeat) {
+      ++switchToken;
+      switchView();
+      freeRun(true);
+    }
+    if (phase === 'walk') {
+      if (
+        wasd ||
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(e.code)
+      ) {
+        e.preventDefault();
+        controls.keys.add(e.code);
+        return;
+      }
+      if (e.key === 'Escape' || e.code === 'KeyV') {
+        e.preventDefault();
+        if (!e.repeat) e.key === 'Escape' ? transition(() => freeRun(false)) : changeTracking();
+        return;
+      }
+    } else if (phase === 'intro' && e.key === 'Shift') controls.keys.add(e.code);
+  }
   if (closeUp() && ['ArrowLeft', 'ArrowRight', 'Home'].includes(e.key)) {
     e.preventDefault();
     setOrbit(e.key === 'Home' ? 0 : Math.round(orbit) + (e.key === 'ArrowRight' ? 1 : -1));

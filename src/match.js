@@ -1,17 +1,18 @@
-import { performanceAt, breathe, setupDuration } from './performance.js?v=16';
+import { applyStride } from './stride.js?v=17';
+import { performanceAt, breathe, setupDuration } from './performance.js?v=17';
 import * as T from 'three';
-import { createStadium } from './stadium.js?v=16';
-import { createBall } from './ball.js?v=16';
+import { createStadium } from './stadium.js?v=17';
+import { createBall } from './ball.js?v=17';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const mix = (a, b, v) => a + (b - a) * v;
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const V = (...args) => new T.Vector3(...args);
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
-import { createPlayer } from './player.js?v=16';
-import { matchKit, crewNeck } from './kit.js?v=16';
-import { customHead } from './head.js?v=16';
-import { sampleStrike, loadMotion } from './motion.js?v=16';
+import { createPlayer } from './player.js?v=17';
+import { matchKit, crewNeck } from './kit.js?v=17';
+import { customHead } from './head.js?v=17';
+import { sampleStrike, loadMotion } from './motion.js?v=17';
 const { PI, cos, sin } = Math;
 function shadow(scaleX, scaleZ, alpha) {
   const cv = document.createElement('canvas');
@@ -454,36 +455,77 @@ export async function initMatch(container) {
     wearing = false,
     clock = wall,
     setup = -1,
+    runner = null,
   ) {
     if (W !== container.clientWidth || H !== container.clientHeight) resize();
+    const training = !!runner;
+    const detail = training && runner.zoom;
+    if (training) {
+      player.root.position.set(runner.x, 0, runner.z);
+      player.root.rotation.y = runner.yaw;
+    } else {
+      player.root.position.set(0, 0, 0);
+      player.root.rotation.y = 0;
+    }
     const shooting = setup >= 0;
     const closePlayer = view === 'face' || view === 'back';
-    const waiting = t < -1.6;
+    const waiting = !training && t < -1.6;
     const acting = waiting && (closePlayer || shooting);
     const playhead = shooting ? setup : clock;
-    const act = acting ? performanceAt(playhead, target, shooting, reduced.matches) : resting;
-    const b = sampleStrike(t, player.restPose, !acting);
+    const act = detail ? {} : acting ? performanceAt(playhead, target, shooting, reduced.matches) : resting;
+    const b = training
+      ? applyStride(player, wall, runner.distance, runner.speed, undefined, runner.turn)
+      : sampleStrike(t, player.restPose, !acting);
     if (acting) {
       const shoulder = performanceAt(Math.max(0, playhead - 0.135), target, shooting, reduced.matches).volume;
       breathe(b, act.volume, shoulder);
     }
-    player.pose(b);
+    if (training) {
+      const effort = runner.speed / 4.6;
+      neckTarget.setFromEuler(
+        new T.Euler(-0.06 + 0.054 * effort, -0.18 * runner.turn, 0.026 * runner.turn, 'YXZ'),
+      );
+      player.head.quaternion.slerp(neckTarget, 0.81);
+      if (detail) {
+        // Keep lids and breath alive while the mocap controls the body.
+        const a = performanceAt(clock, 0, false, reduced.matches);
+        Object.assign(act, {
+          ...a,
+          x: a.x * 0.34 + runner.turn * 5,
+          y: a.y * 0.13,
+          jaw: 0.08 + 0.4 * effort + a.volume * 0.1,
+        });
+      }
+    } else player.pose(b);
     if (waiting) {
       const weight = smooth((-t - 1.6) / 0.6);
       const pitch = act.pitch - (view === 'face' && !shooting ? 0.024 * Math.abs(pan) : 0);
-      neckTarget.setFromEuler(new T.Euler(pitch, act.yaw, act.roll, 'YXZ'));
+      neckTarget.setFromEuler(
+        new T.Euler(pitch, act.yaw - (view === 'face' && !shooting ? 0.17 * pan : 0), act.roll, 'YXZ'),
+      );
       player.head.quaternion.slerp(neckTarget, weight * (acting ? 0.98 : 0.85));
       if (acting) player.bones.neck.quaternion.slerp(neckTarget, 0.12 * weight);
     }
     face.userData.wearing = wearing && view === 'face' && !shooting;
-    face.userData.alignCollar(player.bones.neck, wall, view, act);
+    face.userData.alignCollar(player.bones.neck, wall, detail ? 'face' : view, act, runner?.speed ?? 0);
+    if (training) {
+      // Apply the root transform to the shadow anchors only, never to the skeleton twice.
+      for (const key of ['hips', 'head', 'lAnkle', 'rAnkle']) {
+        b[key].applyQuaternion(player.root.quaternion).add(player.root.position);
+      }
+    }
     const root = b.hips,
       head = b.head;
     base.position.set(root.x, 0.008, root.z);
     fall.position.set(root.x - 0.5, 0.007, root.z + 0.66);
     fall.rotation.z = -0.68;
     [b.lAnkle, b.rAnkle].forEach((p, i) => {
-      feet[i].position.set(p.x, 0.01, p.z - 0.08);
+      feet[i].position.set(
+        p.x - Math.sin(player.root.rotation.y) * 0.08,
+        0.01,
+        p.z - Math.cos(player.root.rotation.y) * 0.08,
+      );
+      feet[i].rotation.z = -player.root.rotation.y;
       feet[i].material.opacity = 0.86 * (1 - clamp((p.y - 0.12) * 3));
     });
     // A 19.5 m free kick. The near wall forces the left shot over a jumping defender.
@@ -524,8 +566,23 @@ export async function initMatch(container) {
     let lens = 33,
       close = false;
     const z = 1 - progress;
-    if (view === 'face') {
-      const turn = -pan * 0.809 + 0.042 * sin(wall * 0.44);
+    if (training) {
+      if (detail) {
+        const theta = runner.camYaw + 0.285;
+        aim.set(runner.x, 1.64 + 0.25 * (head.y - 1.72) - 0.041 * narrow, runner.z);
+        pos.copy(aim).add(V(-2.36 * sin(theta), 0.016, -2.36 * cos(theta)));
+        lens = 15.3 + 8.5 * narrow;
+        close = true;
+      } else {
+        const space = runner.speed / 4.6;
+        const trackX = reduced.matches ? runner.x : runner.camX;
+        const trackZ = reduced.matches ? runner.z : runner.camZ;
+        pos.set(trackX + 0.28, 1.82 + 0.41 * space, trackZ + 4.76 + 0.52 * space);
+        aim.set(runner.x, 1.03 + 0.16 * narrow, runner.z - 0.34);
+        lens = 34 + 8 * narrow;
+      }
+    } else if (view === 'face') {
+      const turn = -pan * 0.954 + 0.042 * sin(wall * 0.44);
       const distance = 1.9 + 0.38 * z;
       // Pivot on the middle of the face, not on the neck.
       const fx = 0.007,
@@ -617,7 +674,7 @@ export async function initMatch(container) {
       pos.x += w * 4.05;
     }
     // A bank of cool stadium lamps, a warmer key and an edge light from the tunnel.
-    const portrait = view === 'face';
+    const portrait = view === 'face' || detail;
     if (close) {
       ambient.intensity = portrait ? 0.72 : 1.29;
       ambient.color.setHex(0xc9ddff);
@@ -645,16 +702,18 @@ export async function initMatch(container) {
       rim.position.set(-2, 3, -4);
       edge.position.set(-5, 2, 3);
     }
-    crowd(t, wall, target, close);
+    crowd(t, wall, target, close || training);
+    ball.visible = contact.visible = !training;
     field.update(wall, pulse, x, y);
     rain(wall);
     cam.position.copy(pos);
     cam.fov = lens;
     cam.lookAt(aim);
     cam.updateProjectionMatrix();
-    spray.update(close, aim, wall);
-    // Only the two portrait angles resolve sub-millimetre strands.
-    face.userData.groom.visible = close;
+    spray.update(close, detail ? V(0, 1.64, 0) : aim, wall);
+    // Keep the silhouette through the cut to the tracking camera.
+    face.userData.groom.visible = close || cam.position.distanceTo(head) < 12;
+    face.userData.groom.children[0].visible = close || cam.position.distanceTo(head) < 4;
     render(cam, cam.aspect, close);
     if (view === 'tunnel') {
       return [-1, 0, 1].map((d) => {

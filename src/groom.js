@@ -1,5 +1,6 @@
+import { createHairSprings } from './hair-springs.js?v=17';
 import * as T from 'three';
-import { createHairMaterials } from '../vendor/hair-shader.js?v=16';
+import { createHairMaterials } from '../vendor/hair-shader.js?v=17';
 
 // Each strip is a bundle of fibres. R records strand coverage, G stores
 // distance from the root, and B is an independently sampled strand tone.
@@ -9,19 +10,19 @@ function comb(random) {
   const buf = new Uint8Array(4 * W * H);
   const clamp = (x) => Math.min(1, Math.max(0, x));
   for (let k = 0; k < 8; k++) {
-    const n = k < 5 ? 53 : k < 7 ? 24 : 10;
+    const n = k < 5 ? 62 : k < 7 ? 28 : 14;
     for (let j = 0; j < n; j++) {
       const x0 = (random() + random() * 0.24 - 0.62) * 87,
-        span = 0.69 + random() * 0.3;
-      const skew = (random() - 0.5) * 26,
+        span = 0.74 + random() * 0.252;
+      const skew = (random() - 0.5) * 17,
         wav = random() * 8,
         phase = random() * 6;
       const seed = 20 + random() * 223;
       for (let i = 0; i < H * span; i++) {
         const t = i / (span * H);
-        const x = k * 128 + 64 + x0 * (1 - 0.55 * t ** 3) + skew * t * t + Math.sin(t * 5 + phase) * wav;
+        const x = k * 128 + 64 + x0 * (1 - 0.31 * t ** 3) + skew * t * t + Math.sin(t * 5 + phase) * wav;
         for (let p = Math.floor(x) - 1; p <= Math.ceil(x) + 1; p++) {
-          const a = clamp(1.3 - Math.abs(x - p)) * clamp(t * 14) * clamp((1 - t) * 10);
+          const a = clamp(1.26 - 0.44 * t * t * t - Math.abs(x - p)) * clamp(t * 14) * clamp((1 - t) * 6.5);
           const v = (i * W + p) * 4;
           if (a > 0) {
             buf[v] += (255 - buf[v]) * a * 0.62;
@@ -65,67 +66,74 @@ export function groom(g, mobile) {
     const around = T.MathUtils.smoothstep(z, -0.03, 0.083) * T.MathUtils.smoothstep(y, -0.045, 0.043);
     const browGuard = T.MathUtils.smoothstep(y, 0.036, 0.075);
     const temple = T.MathUtils.smoothstep(z, -0.079, -0.038);
-    const w = Math.max(high, blend * Math.max(browGuard, temple), around);
+    const fold =
+      T.MathUtils.smoothstep(y, 0.015, 0.04) *
+      T.MathUtils.smoothstep(-z, 0.062, 0.086) *
+      T.MathUtils.smoothstep(Math.abs(x), 0.032, 0.06);
+    const w = Math.max(high, fold * 0.87, blend * Math.max(browGuard, temple), around);
     base.setXYZ(i, x * (1 - 0.192 * w), y - 0.019 * upper, z * (1 - 0.112 * w));
   }
   base.needsUpdate = true;
   g.computeVertexNormals();
   const atlas = comb(rnd);
-  const flexibility = [];
+  const flexibility = [],
+    followers = [],
+    weights = [];
   const tips = [],
     finish = [],
     tipIndex = [];
   let salt = 4511;
   const fr = () => (salt = (Math.imul(salt, 1664525) + 1013904223) >>> 0) / 4294967296;
-  function edge(curve, phase) {
-    const len = 0.85 + 0.145 * fr(),
-      first = 0.02 + fr() * 0.18;
-    const kink = (fr() - 0.5) * 0.014,
-      br = fr() ** 2;
-    const radius = 0.0025 + 0.005 * fr();
-    for (let j = 0; j < 4; j++) {
-      const hue = 0.014 + fr() ** 2 * 0.091,
-        u = fr() - 0.5;
-      const drift = (fr() - 0.5) * 0.0036;
-      const strandEnd = Math.min(0.993, len + 0.021 * fr());
+  // The free hairs are separate from the denser ribbons. Give each an
+  // independent span and taper the last millimetres continuously to zero.
+  function edge(curve, phase, fringe = false) {
+    const loops = fringe ? 3 : 2;
+    const curl = (fr() - 0.5) * (fringe ? 0.0016 : 0.0035);
+    const height = (fringe ? 0.002 : 0.003) * fr();
+    for (let j = 0; j < loops; j++) {
+      const hue = 0.009 + fr() ** 2 * 0.047;
+      const len = 0.83 + 0.168 * fr(),
+        first = 0.08 + 0.24 * fr(),
+        drift = fr() - 0.5;
+      const radius = 0.001 + fr() * 0.0036;
+      const light = fr();
+      const w = fringe ? 0.34 + fr() * 0.26 : 0.25 + fr() * 0.27;
       for (let i = 0; i <= steps; i++) {
-        const t = first + ((strandEnd - first) * i) / steps;
-        const v = curve.getPoint(Math.min(t, 1)).multiplyScalar(0.001);
-        const dir = curve.getTangent(Math.min(t, 1));
-        const normal = new V(v.x, v.y - 0.048, v.z + 0.003).normalize();
-        const lateral = new V().crossVectors(normal, dir).normalize();
-        const span = t * Math.PI;
-        const bell = Math.sin((Math.PI * i) / steps);
-        v.addScaledVector(
-          lateral,
-          drift * bell + kink * Math.sin(phase + t * 7) * Math.sin(span) + 0.0006 * u,
-        );
-        v.addScaledVector(normal, bell * (radius + 0.002 * br) - 0.002 * (1 - bell) + u * 0.001);
-
-        const sheen = br ** 2 * 0.21 * Math.max(0, Math.cos(phase * 0.57 + 11 * t)) ** 8;
-        const q = (hue + sheen + 0.005) * (0.34 + 0.66 * bell);
+        const f = i / steps,
+          t = first + (len - first) * f;
+        const v = curve.getPoint(t).multiplyScalar(0.001),
+          d = curve.getTangent(t);
+        const n = new V(v.x, v.y - 0.049, v.z + 0.003).normalize(),
+          side = new V().crossVectors(n, d).normalize();
+        const arc = Math.sin(f * Math.PI);
+        v.addScaledVector(side, drift * radius * 2.4 * (0.35 + f) + curl * Math.sin(phase + t * 6) * arc);
+        v.addScaledVector(n, height + (0.0007 + radius * 0.45) * arc - 0.0006 + f * drift * 0.001);
+        const q = hue + 0.042 * light * Math.pow(Math.max(0, Math.cos(phase + 6 * t)), 7);
+        const alpha = w * T.MathUtils.smoothstep(f, 0, 0.23) * (1 - T.MathUtils.smoothstep(f, 0.58, 1));
         if (i) tipIndex.push(tips.length / 3 - 1, tips.length / 3);
         tips.push(v.x, v.y, v.z);
         flexibility.push(t);
-        finish.push(q, q * 0.58, q * 0.35);
+        followers.push(0.98 + 0.46 * light);
+        finish.push(q, q * 0.71, q * 0.54, alpha);
       }
     }
   }
-  const steps = mobile ? 15 : 20;
+  const steps = mobile ? 18 : 23;
   // Compact bundles follow the haircut. Place the widest cards beneath
   // the flyaways; identical atlas UV lengths on each side would read as a cap.
   let serial = 0;
-  function bundle(guide, fine, phase, width, loose = false) {
+  function bundle(guide, fine, phase, width, loose = false, fringe = false) {
     const curve = new T.CatmullRomCurve3(guide.map(([x, y, z]) => new V(x, y, z)));
     serial++;
     if (loose) {
-      edge(curve, phase);
+      edge(curve, phase, fringe);
       return;
     }
     const strip = fine ? 5 + Math.floor(rnd() * 3) : Math.floor(rnd() * 5);
     let normal = new V();
-    const roll = delta() * 1.1;
-    if (fine || serial % 2 === 0) edge(curve, phase);
+    const roll = delta() * (fringe ? 0.37 : 0.96);
+    const give = (fine ? 1.06 : 0.76) + delta() * 0.21;
+    if (fine || serial % 2 === 0) edge(curve, phase, fringe);
     for (let m = 0; m <= steps; m++) {
       const t = m / steps;
       const p = curve.getPoint(t),
@@ -137,11 +145,17 @@ export function groom(g, mobile) {
         .applyAxisAngle(d, roll * Math.sin(4 * t + phase));
       if (w.dot(normal) < 0) w.negate();
       normal.copy(w);
-      w.multiplyScalar(width * 0.5 * (0.44 + 0.56 * Math.sin(t * 2.8)));
+      w.multiplyScalar(
+        width *
+          0.5 *
+          ((0.43 + 0.57 * Math.sin(t * 2.8)) *
+            (1 - (fringe ? 0.57 : 0.27) * T.MathUtils.smoothstep(t, 0.64, 1))),
+      );
       const j = positions.length / 3;
       for (const s of [-1, 1]) {
         const v = p.clone().addScaledVector(w, s).multiplyScalar(0.001);
         positions.push(v.x, v.y, v.z);
+        weights.push(give);
         uv.push((strip + 0.5 + s * 0.495) / 8, t);
       }
       if (m) idx.push(j - 2, j - 1, j, j, j - 1, j + 1);
@@ -231,57 +245,40 @@ export function groom(g, mobile) {
     });
     bundle(g, fine, rnd() * 6, (fine ? 7 : 14) + rnd() * 6, i % 21 === 0);
   }
-  // Two asymmetric banks on the forehead with a gap offset to one side.
-  // A few longer tendrils are free to cross the forehead independently.
+  // Offset parting. The exposed ends leave the forehead in roughly
+  // parallel arcs. Keep their curls aligned instead of crossing the brows.
   for (const side of [-1, 1]) {
-    const n = mobile ? 35 : 43;
-    for (let i = 0; i < n; i++) {
+    const count = mobile ? 56 : 74;
+    for (let i = 0; i < count; i++) {
       const u = (i * 0.618033989) % 1,
-        fine = i >= n * 0.48,
-        loose = i > n * 0.81;
-      const dx = delta() * 13,
-        dy = delta() * 12,
-        fly = fine ? 2 + rnd() * 9 : delta() * 8;
-      const offset = side > 0 ? 1 : 5;
-      const start = 11 + dx * 0.32,
-        end = 10 + side * (u * 42 + 30) + dx * 1.1;
-      const drop = (fine ? 15 : 22) + delta() * 16 + 4 * Math.cos(u * 17) + (side < 0 ? 3 : 0);
-      const z = -102 + 31 * u * u;
-      const lift = fly + offset - 9 * u;
-      const sway = side * (5 + delta() * 7);
+        thin = i >= count * 0.54;
+      const drift = delta() * 4,
+        volume = delta() * 8.6 + (thin ? 3.1 : 0);
+      const start = 8 + drift + u * side * 8,
+        lean = side < 0 ? 1 : 0;
+      const arc = Math.sin(9 * u + side * 1.8);
+      const e = 9 + side * ((lean ? 68 : 51) * u + 3) + drift;
+      const lip = 39 - 15 * u + arc * 4.9 + delta() * 19 + (thin ? -6 : 4) + 4 * Math.exp(-15 * u);
+      const b = side * (7 + 3 * u + 2 * arc + delta() * 6);
+      const z = -107 + u * u * 14,
+        dxJitter = drift * 0.59;
       bundle(
         [
-          [start, 111, -53 + u * 16],
-          [start + side * (4 + u * 19) + dx, 133 + lift, -64 + u * 13],
-          [11 + side * (15 + u * 30) + dx, 116 + lift + dy, -92 + u * u * 20 - fly],
-          [10 + side * (13 + u * 40) + dx, 94 + lift + dy, z - 3 - fly],
-          [end - sway * 1.5, 77 + dy, z - 5 - fly],
-          [end - sway * 0.6, 53 + drop * 0.54 + dy, z - 5 - fly * 0.78],
-          [end + sway, 26 + drop + offset * 0.18, z + 3 - fly * 0.7],
+          [start, 109, -47 + 12 * u],
+          [start + side * (6 + u * 10), 128 + volume - 2 * u, -65 + 6 * u],
+          [e - 0.91 * b, 114 + volume + delta() * 5, z + 14 - volume],
+          [e + 0.32 * b, 92 + delta() * 7, z - 1.5 - volume],
+          [e + 0.99 * b, 77 + delta() * 5, z - 4 - volume],
+          [e + 0.67 * b, lip * 0.5 + 29, z - 5 - volume * 0.87],
+          [e + dxJitter - 3 * side, lip, z + 0.5 - volume * 0.65],
         ],
-        fine,
-        rnd() * 6,
-        (fine ? 5 : 11) + rnd() * 4,
-        loose,
+        thin,
+        rnd() * 6.28,
+        (thin ? 4.2 : 9.2) + rnd() * 4,
+        false,
+        true,
       );
     }
-  }
-  for (let i = 0; i < 8; i++) {
-    const t = rnd(),
-      z = delta() * 4;
-    bundle(
-      [
-        [14, 110, -78],
-        [14 + delta() * 17, 104, -100],
-        [7 + t * 12, 78, -114 + z],
-        [7 - t * 20, 54 + t * 10, -108 + z],
-        [-12 - t * 14, 43 + delta() * 15, -101 + z],
-      ],
-      true,
-      rnd() * 6,
-      3,
-      i > 2,
-    );
   }
   // The upper temples meet the fringe diagonally, short strands point toward the ear.
   for (const side of [-1, 1]) {
@@ -309,124 +306,132 @@ export function groom(g, mobile) {
       );
     }
   }
-  // Closer, finer locks cross the part. Start below the surface and fan
-  // them clear of the skin so the light travels over curved fibres.
-  for (let i = 0; i < (mobile ? 31 : 44); i++) {
-    const t = rnd(),
-      sign = t > 0.47 ? 1 : -1;
-    const group = i % 5;
-    const shift = delta() * 8,
-      f = fr(),
-      fly = delta() * 9;
-    const x = 6 + shift * 0.8,
-      y = 128 + f * 9;
-    const bend = sign * (22 + 13 * f);
-    const low = 16 + (i % 2 === 0 ? -18 : -5) * f + delta() * 20;
-    const drift = sign * 31 + Math.cos(group * 0.71) * 8 + shift;
+  // A soft, asymmetric sweep across the parting. The longer strands
+  // fan out below shorter layers and stay clear of the eye sockets.
+  for (let i = 0; i < (mobile ? 38 : 52); i++) {
+    const t = (i * 0.618033989) % 1,
+      loose = i % 4 === 0,
+      h = delta() * 6;
+    const x = 17 - 42 * t,
+      dx = delta() * 5;
+    const y = 36 + delta() * 16 + 4 * Math.cos(6 * t) + h;
+    const z = -108 + 3 * t + delta() * 4;
     bundle(
       [
-        [x + 5, 112, -35],
-        [x + delta() * 7, y, -51 + shift],
-        [x + bend * 0.53, 129 + fly, -73 + shift],
-        [x + bend * 0.7, 115 + 6 * f, -97 + shift],
-        [x + bend * 0.86 + 4, 94 + shift, -101 - fly * 0.8],
-        [x + drift, 62 + f * 16, -112 - fly],
-        [6 + sign * 38 + (low - 12) * 0.46, 44 + (i % 3) * 5 + shift * 1.3, -98 + shift],
+        [9 + dx, 113, -49],
+        [10 + dx - 6 * t, 128 + h, -70],
+        [x * 0.6 + 18, 111 + h, z + 9],
+        [x + 1.5, 86 + h, z - 5],
+        [x + 3, 58 + h, z - 6],
+        [x + 16 + dx, y - 3, z - 1],
       ],
-      i % 9 !== 0,
-      rnd() * 6,
-      4 + rnd() * 3,
-      i % 2 === 1,
-    );
-  }
-  // Off-centre crown cowlick and scattered contour strands.
-  for (let i = 0; i < 58; i++) {
-    const s = i % 2 === 0 ? 1 : -1;
-    const t = rnd(),
-      r = delta() * 11,
-      phase = t * 6.28;
-    const z = -86 + t * 152;
-    if (i < 13) {
-      bundle(
-        [
-          [11, 108, -57],
-          [22 + r, 135 + r, -63 + r],
-          [19 + r, 119 + r, -94 + r * 0.7],
-          [22 + r, 91 + r, -102 + r],
-          [28 + r, 76 + r, -104 + r],
-          [27 + r, 46 + r, -98 - r],
-        ],
-        i % 3 !== 0,
-        phase,
-        8 + rnd() * 4,
-        false,
-      );
-    } else {
-      const ge = [
-        [5, 121, -52 + 91 * t],
-        [s * 22, 135 + r, -54 + 89 * t],
-        [s * 49, 117 + r, z * 0.84],
-        [s * 67, 94 + r, z * 0.76 + r],
-        [s * (74 + r), 60 + r, z * 0.61 + r],
-        [s * (69 + r), 37 + r, z * 0.65 + r],
-      ];
-      const hair = new T.CatmullRomCurve3(ge.map(([x, y, z]) => new V(x, y, z)));
-      edge(hair, phase);
-    }
-  }
-  // Forward strands start behind the part and curve across the highest
-  // point of the head. Broad inner cards prevent exposed polygon edges.
-  for (let j = 0; j < 21; j++) {
-    const s = delta() * 16,
-      dr = delta() * 7;
-    const x = 9 + s;
-    bundle(
-      [
-        [x, 108, -25],
-        [x - 6, 128 + dr, -50],
-        [x, 125 + dr, -78],
-        [x + 5, 109 + dr, -98],
-        [x - 12 + dr * 2, 98, -102],
-        [x - 38 + dr, 79 + s * 0.69, -102],
-        [x - 46 + dr, 58 + s, -93],
-      ],
-      j > 9,
+      i % 7 !== 0,
       rnd() * 6.28,
-      j < 11 ? 11 : 5,
+      3.5 + fr() * 4,
+      loose,
+      true,
     );
   }
-  // Soft individual strands interlace the broken fringe.
-  for (let j = 0; j < 14; j++) {
-    const f = fr(),
-      k = delta() * 6;
-    const x = 9 + f * 25;
+  for (let i = 0; i < 62; i++) {
+    const s = i % 2 === 0 ? 1 : -1,
+      t = rnd(),
+      r = delta() * 9;
+    const z = -76 + t * 142;
+    const ge = [
+      [7, 119, -52 + 91 * t],
+      [s * 22, 134 + r, -54 + 89 * t],
+      [s * 49, 117 + r, z * 0.84],
+      [s * 67, 94 + r, z * 0.76 + r],
+      [s * (73 + r), 60 + r, z * 0.61 + r],
+      [s * (69 + r), 37 + r, z * 0.65 + r],
+    ];
+    edge(new T.CatmullRomCurve3(ge.map((v) => new V(...v))), t * 6.28);
+  }
+  for (let j = 0; j < 27; j++) {
+    const u = j / 26,
+      f = delta() * 3,
+      x = -35 + 55 * u;
+    const lean = 10 + 4 * Math.sin(6 * u);
     bundle(
       [
-        [10, 124, -64],
-        [x, 106 + k, -91],
-        [x + 5, 80 + k, -109],
-        [x + k * 2, 64 + k, -112],
-        [x - k * 1.4 - 9, 42 + 8 * Math.sin(j) + k, -101],
+        [14, 119, -68],
+        [x * 0.35 + 15, 119 + f, -93],
+        [x + lean + 8, 101 + f, -111 - f],
+        [x + 0.8, 73 + f, -116],
+        [x + 3, 50 + f, -115 + f],
+        [x + 9, 32 + delta() * 14 + 4 * Math.sin(4 * u), -107],
       ],
       true,
-      fr() * 6,
-      3,
-      j % 11 !== 0,
+      rnd() * 6,
+      2.7 + fr() * 3.4,
+      j % 3 === 0,
+      true,
     );
   }
-  for (let i = 0; i < 21; i++) {
-    const sign = i % 3 === 1 ? -1 : 1,
-      f = rnd(),
-      m = delta() * 8;
-    const guide = [
-      [10, 124, -44],
-      [13 + sign * 6, 119, -79],
-      [13 + sign * 15, 105, -98],
-      [10 + sign * 20 + m, 81, -109],
-      [8 + sign * 24 * f + m * 1.7, 58 + m * 2, -109 + m],
-      [12 + sign * (30 * f + 3), 42 + m * 3, -103 + f * 8],
-    ];
-    edge(new T.CatmullRomCurve3(guide.map(([a, b, c]) => new V(a, b, c))), 6 * rnd());
+  // Temple hairs overlap the hard edge of the source scan. Comb the
+  // shorter underlayer outwards, letting the surface fall back inward.
+  for (const side of [-1, 1])
+    for (let j = 0; j < 48; j++) {
+      const u = (j * 0.618033989) % 1,
+        x = side * (19 + 42 * u),
+        lift = delta() * 5;
+      const z = -107 + u * u * 16 + lift,
+        dy = delta() * 12;
+      const end = 29 + dy - 5 * u + 4 * Math.cos(u * 9);
+      bundle(
+        [
+          [9, 105, -70],
+          [x * 0.68, 118 + lift, z + 8],
+          [x, 91 + dy, z - 5],
+          [x + side * 7, 67 + dy, z - 4],
+          [x + side * 8, 46 + dy, z - 1],
+          [x + side * 3, end, z + 7],
+        ],
+        j % 3 !== 0,
+        fr() * 6,
+        5 + fr() * 6,
+        false,
+        true,
+      );
+    }
+  // Flyaways sweep over the denser body with a longer radius. Their
+  // highlights follow their tangent under the two stadium light banks.
+  for (let j = 0; j < 48; j++) {
+    const sign = j % 3 === 0 ? 1 : -1,
+      u = fr();
+    const x = sign * (9 + u * 41),
+      r = (fr() - 0.5) * 7;
+    const y = 31 + fr() * 17 + Math.sin(17 * u) * 6;
+    const z = -116 + 15 * u * u + r * 0.38;
+    bundle(
+      [
+        [6 + r, 112, -44],
+        [10 + r, 132 + r, -70],
+        [10 + x * 0.69, 119 + r, z + 18],
+        [x + sign * 8, 92 + r, z + 2],
+        [x + sign * 5, 62 + r, z],
+        [x - sign * 5, y, z + 9],
+      ],
+      true,
+      rnd() * 6,
+      3 + fr() * 4,
+      j % 3 !== 2,
+      true,
+    );
+  }
+  // Shape the silhouette at the temples without flattening the crown.
+  for (const xyz of [positions, tips]) {
+    for (let i = 0; i < xyz.length; i += 3) {
+      const x = xyz[i],
+        y = xyz[i + 1],
+        z = xyz[i + 2];
+      const wing = T.MathUtils.smoothstep(Math.abs(x), 0.059, 0.084) * T.MathUtils.smoothstep(y, 0.04, 0.076);
+      xyz[i] = x * (1 - 0.077 * wing);
+      // Gentle bend in the free lower third, consistent across each lock.
+      const fade = T.MathUtils.smoothstep(-z, 0.083, 0.106) * (1 - T.MathUtils.smoothstep(y, 0.039, 0.09));
+      xyz[i] += 0.004 * fade * Math.sin(73 * x + 58 * y + 1);
+      xyz[i + 1] += fade * 0.0037 * Math.cos(245 * x + 0.5);
+    }
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
@@ -437,10 +442,10 @@ export function groom(g, mobile) {
   const { outer } = createHairMaterials(T, null, {
     mode: 'a2c',
     atlas,
-    color: '#35261e',
-    density: 1.12,
+    color: '#2e241f',
+    density: 1.34,
     rootDarkening: 0.47,
-    seedVariation: 0.95,
+    seedVariation: 0.65,
     roughness: 0.55,
     roughnessFloor: 0.48,
   });
@@ -453,11 +458,16 @@ export function groom(g, mobile) {
        // A thin, grazing floodlight reflection on the raised tips.
        float shaftEdge=1.-abs(dot(normal,normalize(vViewPosition)));
        float tipLight=smoothstep(.04,.56,normal.y);
+       // A broken secondary lobe across the shafts, shifted between fibres.
+       vec3 shaft=normalize(dFdy(vViewPosition)*dFdx(vAlphaMapUv.x)-dFdx(vViewPosition)*dFdy(vAlphaMapUv.x)+vec3(1.e-15));
+       float ribbon=abs(dot(shaft,normalize(vec3(-.28,.49,1.)+normalize(vViewPosition))));
+       float sheen=exp(-32.*pow(abs(ribbon-.13-.13*hairSeed),2.));
+       outgoingLight+=vec3(.041,.028,.021)*sheen*(.1+.9*hairSeed)*smoothstep(.09,.39,vAlphaMapUv.y);
        outgoingLight+=vec3(.019,.017,.016)*tipLight*shaftEdge*shaftEdge;
        float silver=dot(outgoingLight,vec3(.27,.61,.12));
        outgoingLight=mix(outgoingLight,vec3(1.,.85,.72)*silver,.52);
        outgoingLight*=.57+.39*hairCoverage;
-       outgoingLight+=vec3(.0035,.0025,.0014)*hairSeed;
+       outgoingLight+=vec3(.006,.0046,.0033)*hairSeed+vec3(.011,.009,.008)*tipLight;
        #include <opaque_fragment>
       `,
     );
@@ -468,71 +478,81 @@ export function groom(g, mobile) {
       'if(diffuseColor.a < .07) discard;',
     );
   };
-  outer.specularIntensity = 0.44;
-  outer.anisotropy = 0.56;
+  outer.specularIntensity = 0.66;
+  outer.anisotropy = 0.67;
   outer.anisotropyRotation = 1.5;
   const mesh = new T.Mesh(geometry, outer);
   const tipsMesh = new T.BufferGeometry();
   tipsMesh.setAttribute('position', new T.Float32BufferAttribute(tips, 3));
-  tipsMesh.setAttribute('color', new T.Float32BufferAttribute(finish, 3));
+  tipsMesh.setAttribute('color', new T.Float32BufferAttribute(finish, 4));
   tipsMesh.setIndex(tipIndex);
   mesh.add(
     new T.LineSegments(
       tipsMesh,
-      new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false }),
+      new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.82, depthWrite: false }),
     ),
   );
   // Damp the free ends in head coordinates. Cards and silhouette hairs
   // share the same motion field, and the roots are always pinned.
-  const motion = { value: new T.Vector3() };
-  const flex = (obj, parameter) => {
-    const mat = obj.material;
-    const basePatch = mat.onBeforeCompile;
+  geometry.setAttribute('give', new T.Float32BufferAttribute(weights, 1));
+  tipsMesh.setAttribute('give', new T.Float32BufferAttribute(followers, 1));
+  const flow = createHairSprings();
+  const draft = { value: 0 };
+  let lastTime = null;
+  // Interpolate neighbours instead of assigning one motion per ribbon.
+  // Adjacent fine fibres carry further than the heavier underlayer.
+  const flex = (obj, strand) => {
+    const mat = obj.material,
+      patch = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader, renderer) => {
-      basePatch.call(mat, shader, renderer);
-      shader.uniforms.hairMotion = motion;
+      patch.call(mat, shader, renderer);
+      shader.uniforms.hairDraft = draft;
+      shader.uniforms.hairFlow = { value: flow.offsets };
       shader.vertexShader =
-        'uniform vec3 hairMotion;\n' +
-        (parameter === 'strandT' ? 'attribute float strandT;\n' : '') +
+        `
+        uniform vec3 hairFlow[9];
+        uniform float hairDraft;
+        attribute float give;
+        ${strand ? 'attribute float strandT;' : ''}
+        ` +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `
         #include <begin_vertex>
-        float freeEnd=smoothstep(.12,1.,${parameter});
-        float lag=sin(hairMotion.z+position.x*39.+position.z*14.);
-        transformed.x+=freeEnd*freeEnd*(hairMotion.x+hairMotion.y*(.65+.35*lag));
-        transformed.y+=freeEnd*hairMotion.y*(.12+.18*lag);
-        transformed.z+=freeEnd*(.21*hairMotion.x+hairMotion.y*lag*.38);
-        `,
+        float u = clamp(2.+(position.x-.003)/.021,0.,3.9999);
+        int iGuide = int(u);
+        vec3 fore = mix(hairFlow[iGuide],hairFlow[iGuide+1],fract(u));
+        vec3 temple = mix(hairFlow[5],hairFlow[6],smoothstep(-.022,.022,position.x));
+        vec3 baseFlow = mix(fore,temple,smoothstep(-.092,-.053,position.z));
+        baseFlow = mix(baseFlow,hairFlow[8],smoothstep(.021,.069,position.z));
+        baseFlow = mix(baseFlow,hairFlow[7],smoothstep(.078,.125,position.y));
+        float endWeight = smoothstep(.12,1.,${strand ? 'strandT' : 'uv.y'});
+        vec3 lag=baseFlow*give*endWeight*endWeight;
+        // The top layer sees the oncoming air during a sprint.
+        float lift=hairDraft*endWeight*give*give;
+        float separate=sin(give*18.+position.x*53.);
+        float bow=smoothstep(.059,.105,-position.z);
+        lag.y+=lift*(.0016+.0015*bow+.0008*separate);
+        lag.z+=lift*(.0026-.004*bow);
+        lag.x+=lift*(.0015*separate+.001*sign(position.x));
+        // Forehead clearance at full deflection, leaving the upper arch free.
+        float front = smoothstep(.072,.096,-position.z) * (1.-smoothstep(.05,.09,position.y));
+        lag.z -= max(lag.z-.001,0.) * front;
+        transformed+=lag;
+      `,
         );
     };
   };
   tipsMesh.setAttribute('strandT', new T.Float32BufferAttribute(flexibility, 1));
-  flex(mesh, 'uv.y');
-  flex(mesh.children[0], 'strandT');
-  const prev = new T.Quaternion(),
-    dq = new T.Quaternion();
-  let last = -1,
-    offset = 0,
-    speed = 0;
-  mesh.userData.follow = (now, rotation, active, reduced) => {
-    const step = now - last;
-    if (reduced || !active || last < 0 || step > 0.22 || step < 0) {
-      offset = speed = 0;
-      motion.value.set(0, 0, 0);
-    } else if (step > 0) {
-      dq.copy(prev).invert().multiply(rotation);
-      const drag = T.MathUtils.clamp((dq.y * 0.009) / step, -0.0028, 0.0028);
-      const steps = Math.ceil(step * 90),
-        h = step / steps;
-      for (let i = 0; i < steps; i++) {
-        speed += h * ((drag - offset) * 116 - 14 * speed);
-        offset += speed * h;
-      }
-      motion.value.set(offset, 0.0011 * Math.sin(2.86 * now) + 0.00044 * Math.sin(5.46 * now), now * 3.8);
-    }
-    last = now;
-    prev.copy(rotation);
+  flex(mesh, false);
+  flex(mesh.children[0], true);
+  mesh.userData.follow = (time, reduced, pace = 0) => {
+    const elapsed = lastTime === null ? 0 : time - lastTime;
+    lastTime = time;
+    if (reduced || elapsed < 0 || elapsed > 0.28) draft.value = 0;
+    else draft.value += (Math.min(1, (pace * pace) / 21.16) - draft.value) * (1 - Math.exp(-elapsed * 8));
+    mesh.updateWorldMatrix(true, false);
+    flow.update(time, mesh.matrixWorld, reduced);
   };
   mesh.name = 'Swept fringe';
   return mesh;

@@ -1,8 +1,8 @@
-import { rigLips } from './lips.js?v=16';
-import { groom } from './groom.js?v=16';
-import { loadSkinDetail, skinPars, transmission } from './skin.js?v=16';
+import { rigLips } from './lips.js?v=17';
+import { groom } from './groom.js?v=17';
+import { loadSkinDetail, skinPars, transmission } from './skin.js?v=17';
 import * as T from 'three';
-import { eyewear } from './eyewear.js?v=16';
+import { eyewear } from './eyewear.js?v=17';
 
 // Decimated TripoSR surface in metres relative to the head joint.
 // Rest positions, front UVs, sRGB + projection confidence and triangle indices.
@@ -403,6 +403,9 @@ export async function customHead(mobile) {
       outgoingLight=mix(outgoingLight,eyeball,aperture);
     }
     float knit=exp(-dot((hp.xy-vec2(0.,.025))*vec2(81.,117.),(hp.xy-vec2(0.,.025))*vec2(81.,117.)));
+    // Occlusion under the arc of the fringe, above the brows.
+    float bangShade= smoothstep(.014,.067,hp.y) * smoothstep(.047,.085,-hp.z);
+    outgoingLight *= 1.-.46*bangShade*skin;
     outgoingLight*=1.-midface*knit*.19*max(-tension.x,0.);
     float jawline=.092-.052*pow(min(1.,abs(hp.x)/.072),1.72);
     float recess=(1.-smoothstep(.045,.087,-hp.z))*smoothstep(.0,.04,-hp.z)*smoothstep(jawline-.01,jawline+.008,-hp.y);
@@ -444,7 +447,7 @@ export async function customHead(mobile) {
   head.name = 'LEEZY • head';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-  head.userData.alignCollar = (neck, t, view, act) => {
+  head.userData.alignCollar = (neck, t, view, act, pace = 0) => {
     const close = view === 'face';
     specs.visible = close && head.userData.wearing !== false;
     const lowerGaze = T.MathUtils.smoothstep(-act.y, 4, 21) * 0.38;
@@ -458,7 +461,7 @@ export async function customHead(mobile) {
       lids.material.opacity = T.MathUtils.smoothstep(shut, 0.01, 0.22);
       lids.morphTargetInfluences[0] = shut;
     }
-    head.userData.groom.userData.follow(t, head.parent.quaternion, close || view === 'back', reduced.matches);
+    head.userData.groom.userData.follow(t, reduced.matches, pace);
     neck.updateMatrix();
     head.parent.updateMatrix();
     head.updateMatrix();
