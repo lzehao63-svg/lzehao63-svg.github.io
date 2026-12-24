@@ -108,14 +108,14 @@ function cad(T, id) {
 }
 function draft(T) {
   const lines = [
-    T('雨停前，守门员向左挪了半步。', 'The keeper shifted half a step.'),
-    T('人墙另一端，露出了一条缝。', 'A gap appeared beyond the wall.'),
-    T('我收回目光，低头看向脚下。', 'I looked back down at the ball.'),
+    T('雨下大了，我推开书店的木门。', 'Rain sent me into a bookshop.'),
+    T('翻开一本旧书，一张车票滑落。', 'A ticket fell from a book.'),
+    T('终点站是我的故乡。', 'The last stop was home.'),
   ];
   return `${rect(242, 67, 558, 433, '#f6f0e4')}
  ${txt(36, 127, T('文章提纲', 'Outline'), 25, '#fbd698', bold)}
- ${line('M52 171V364', '#69625c', 1.6)}
- ${[T('雨夜', 'Rainfall'), T('罚球前', 'The pause'), T('弧线', 'The curl'), T('终场哨', 'Full time')]
+ ${line('M52 171V297', '#69625c', 1.6)}
+ ${[T('推门避雨', 'Shelter'), T('书中旧物', 'A bookmark'), T('雨后离店', 'Leaving')]
    .map(
      (s, i) => `<g transform="translate(0 ${i * 63})">
  ${i === 1 ? rect(25, 145, 190, 54, '#f1c1801c', 6) : ''}
@@ -123,8 +123,8 @@ function draft(T) {
  ${txt(80, 179, s, 22, i === 1 ? '#ffd893' : '#c1bdb8')}</g>`,
    )
    .join('')}
- ${txt(304, 129, T('运动随笔', 'MATCH NOTES'), 19, '#946539', mono)}
- ${txt(301, 192, T('罚球前的几秒', 'Before the kick'), 44, '#211f1c', 'class="sa-book"')}
+ ${txt(304, 129, T('生活随笔', 'PERSONAL ESSAY'), 19, '#946539', mono)}
+ ${txt(301, 192, T('街角的旧书店', 'The corner bookshop'), 44, '#211f1c', 'class="sa-book"')}
  ${line('M304 223H741', '#aaa18f')}
  ${lines
    .map(

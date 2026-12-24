@@ -1,5 +1,5 @@
-import { fade, mix, works, stride, finishAt, fraction } from './sequence.js?v=23';
-import { updateProduct, wave } from './products.js?v=23';
+import { fade, mix, works, stride, finishAt, fraction } from './sequence.js?v=24';
+import { updateProduct, wave } from './products.js?v=24';
 
 // The panel travels as a single surface. Keep its live UI at viewport
 // resolution so type and technical drawings are still sharp at 1:1.
@@ -34,8 +34,8 @@ function bridge(canvas, a, b, i, u) {
   const flare = Math.sin(Math.PI * u);
   const small = w < h;
   if (i === 0) {
-    // The batch progress bar opens into the sensor trace.
-    const src = box(a, '.batchProgress'),
+    // Carry the portfolio progress line into the sensor trace.
+    const src = box(a, '.demoProgress'),
       dst = box(b, '.soundGraph');
     const x = mix(src.left, dst.left, u),
       y = mix(src.top + src.height * 0.5, dst.top + dst.height * 0.5, u) - flare * h * (small ? 0.15 : 0.214);
@@ -137,7 +137,7 @@ export function gallery(projects, lang, show) {
     show(finish, finishAlpha);
     const photo = projects[3].querySelector('.proseHero');
     const opening = !minimal && transition > 0 && transition < 1;
-    photo.style.opacity = opening ? 0 : 1;
+    photo.style.opacity = opening ? 1 - fade(transition, 0, 0.23) : 1;
     caption.style.opacity = minimal ? 1 : fade(t, finishAt + 0.3, finishAt + 0.68);
     caption.style.transform = minimal
       ? 'none'
@@ -203,7 +203,7 @@ export function gallery(projects, lang, show) {
       } else el.style.filter = 'none';
       updateProduct(el, progress, lang, minimal);
     }
-    if (show(paper, opening ? 1 : 0)) {
+    if (show(paper, opening ? fade(transition, 0, 0.22) : 0)) {
       const from = box(projects[3], '.proseHero');
       paper.style.backgroundPosition = `${mix(56, portrait ? 83.4 : 56, transition)}% ${mix(29, portrait ? 35 : 20, transition)}%`;
       paper.style.inset = `${from.top * (1 - transition)}px ${(w - from.right) * (1 - transition)}px ${(h - from.bottom) * (1 - transition)}px ${from.left * (1 - transition)}px`;

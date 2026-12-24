@@ -24,8 +24,8 @@ const jobs = [
     ['三六零 · 纳米 AI', '360 · Nami AI'],
     ['产品经理', 'Product Manager'],
     [
-      '设计多人共享蜂群任务的初版方案，协调研发、运营与客服推进版本交付。高峰期用户最怕丢进度，我把批量提交、后台执行和完成通知放在同一版解决。',
-      'I proposed shared agent tasks and worked with engineering, operations and support on releases. To keep work safe through busy queues, we shipped batch submission, background processing and completion alerts together.',
+      '我负责纳米 AI 多人协作调研，设计了共享蜂群任务的初版方案。针对长任务排队，我协调研发、运营和客服，推动进度展示和完成通知上线。',
+      'I researched team workflows and proposed shared swarm tasks at Nami AI. I coordinated engineering, operations and support to ship progress tracking and completion alerts for long jobs.',
     ],
     [0],
   ],
@@ -43,18 +43,18 @@ const jobs = [
 const projects = [
   [
     ['纳米 AI', 'Nami AI'],
-    ['批量修图与后台处理', 'Batch photo processing'],
+    ['蜂群智能体协作', 'Agent swarm'],
     [
-      '穿搭博主拍好整组照片，却得逐张提交。高峰期排队时，用户还要守着页面等结果。',
-      'Fashion creators worked in sets, but had to submit one photo at a time and wait through peak-hour queues.',
+      '一份研究报告往往要几个人共同完成。只转发最终文档，接手的人就看不到检索过程，也不知道哪些结论还要核对。',
+      'When teammates only receive the finished report, they lose the research trail and have to reconstruct what still needs review.',
     ],
     [
-      '我建议暂缓抠图优化，把批量上传排进当期版本。和研发一起推进高峰期扩容，让用户能查看进度，完成后收到通知。',
-      'I prioritized batch uploads ahead of cutout refinements and worked with engineering on peak scaling, progress and completion alerts.',
+      '我在用户调研后设计了多人共享蜂群任务的初版方案。以任务计划为分工依据，让成员按研究方向复核，并保留对应的检索记录。',
+      'My shared task proposal uses the plan as a team checklist. Reviewers can take a research topic and follow its search trail.',
     ],
     [
-      '修图体验迭代后，单张图片平均处理时间从 4 分钟缩短到 2 分钟，页面跳出率降至 35.4%。',
-      'After the editing updates, average processing time fell from 4 to 2 minutes per image and bounce rate fell to 35.4%.',
+      '在纳米 AI 的公开案例中，任务规划智能体拆出六项检索，深度搜索智能体返回资料，生成报告智能体交付带来源的故宫文创设计研究。',
+      'In Nami’s public example, the planner sets six searches. The research agent gathers evidence and the report agent delivers an illustrated study with sources.',
     ],
   ],
   [
@@ -110,8 +110,8 @@ const skills = [
   [
     ['产品判断', 'Strategy'],
     [
-      '版本时间有限时，我会比较问题影响多少用户、每次浪费多少时间。整组照片都得重复提交，所以我建议优先解决批量上传。',
-      'I weigh reach and time lost per task. Repeated uploads affected every photo in a set, so I prioritized batch submission.',
+      '研究报告里有一条结论存疑，复核人最需要知道它依据了什么材料。我的协作方案让人从这项任务直接查回对应资料。',
+      'When a reviewer questions a finding, they need its evidence. My proposal links each part of the work to the material behind it.',
     ],
     0,
   ],

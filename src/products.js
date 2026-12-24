@@ -1,35 +1,36 @@
-import { record, reveal } from './evidence.js?v=23';
+import { swarmRecord, updateSwarm } from './swarm.js?v=24';
+import { record, reveal } from './evidence.js?v=24';
 import { icon } from './icons.js?v=18';
-import { fade, fraction, mix } from './sequence.js?v=23';
+import { fade, fraction, mix } from './sequence.js?v=24';
 import { mill, updateMill } from './mill.js?v=22';
 import { drawing, updateDrawing } from './drawing.js?v=22';
 
 const at = (root, s) => root.querySelector(s);
 const list = (root, s, fn) => root.querySelectorAll(s).forEach(fn);
 const each = (items, fn) => items.map(fn).join('');
-const col = ['Aperture', 'AudioLines', 'Layers3', 'Waypoints'];
+const col = ['BrainCircuit', 'AudioLines', 'Layers3', 'Waypoints'];
 function cases(en) {
   const T = (a, b) => (en ? b : a);
   return [
     [
       T('纳米 AI', 'Nami AI'),
-      T('批量修图', 'Batch photos'),
-      T(['重复提交', '版本取舍', '异步交付'], ['Friction', 'Scope', 'Rollout']),
+      T('蜂群智能体', 'Agent swarm'),
+      T(['提出需求', '拆解任务', '分工复核'], ['Brief', 'Plan', 'Review']),
       T(
         [
-          '穿搭博主一次要处理整组照片，却得逐张提交。高峰期排队时，用户还得守着页面等结果。',
-          '我和研发、运营、客服核对高频反馈，推动团队把抠图优化延到下一版，先交付批量上传。',
-          '我推动研发用异步队列处理整组照片，高峰时自动扩容。用户能查看进度，也能离开页面等完成通知。',
-          '修图体验迭代后，单张图片平均处理时间从 4 分钟缩短到 2 分钟，页面跳出率降至 35.4%。',
+          '故宫文创怎样兼顾传统和现代审美？只转发成稿，接手的同事看不到检索过程，想核对结论就得重新查。',
+          '规划智能体把问题拆成六项检索。我在调研后设计了共享任务方案，让团队从这份计划开始分工。',
+          '深度搜索智能体逐项检索。按我的方案，设计同事核对纹样出处，运营同事查市场反馈，两人共用一份记录。',
+          '生成报告智能体把 56 条搜索结果汇成一份带引用的图文报告。有结论存疑时，复核人能回到对应的检索记录。',
         ],
         [
-          'Fashion creators worked in sets but submitted one photo at a time. At peak hours they had to stay on the page.',
-          'I reviewed feedback with support, operations and engineering. I proposed shipping batch upload before refining cutouts.',
-          'We shipped an asynchronous queue with peak scaling, visible progress and a notification when the batch finished.',
-          'After the editing updates, average processing time fell from 4 to 2 minutes per image. Bounce rate fell to 35.4%.',
+          'How does the Palace Museum balance heritage and modern taste? Passing on just the finished report leaves reviewers without the evidence behind it.',
+          'I designed a shared review plan after studying team workflows. Here the planner splits the question into six searches that teammates could divide among themselves.',
+          'The research agent checks objects, design and market feedback. My proposal pairs each assignment with its search history so teammates can cross-check findings.',
+          'In this public replay, the report agent turns 56 search results into one illustrated report. Reviewers can return to the supporting research.',
         ],
       ),
-      T(['−50%', '单张平均处理耗时'], ['−50%', 'Time per photo']),
+      T(['6', '项检索 · 1 份研究报告'], ['6', 'searches · 1 research report']),
     ],
     [
       T('设备健康平台', 'Equipment health'),
@@ -79,58 +80,19 @@ function cases(en) {
         [
           '长文一次生成，方向偏了就得重来。我从行为数据里发现，完成提纲的作者更愿意第二天回来。',
           '我把提纲前置。作者先定章节和叙事角度，再选一段扩写或改写，已经认可的段落可以保留。',
-          '我按章节给模型传入写作目标、前文和文体。这里重写助跑触球的细节，开头和结尾原样保留。',
+          '我按章节给模型传入写作目标、前文和文体。这里补写旧书里那张车票的来历，开头和结尾原样保留。',
           '提纲和分段写作功能迭代期间，产品次日留存率从 18% 升至 26%，转化率从 7% 升至近 9%。',
         ],
         [
           'A wrong turn could mean restarting an entire draft. I found that writers who finished an outline came back more often.',
           'I moved outlining to the start. Writers set the structure, then expand or revise a passage without losing approved text.',
-          'I gave the model section goals, context and style. Watch the run-up change while the opening and ending stay intact.',
+          'I gave the model section goals, context and style. Watch the description of the ticket change while the opening and ending stay intact.',
           'During these releases, next-day retention rose from 18% to 26%. Conversion rose from 7% to nearly 9%.',
         ],
       ),
       T(['+8', '个百分点 · 次日留存率'], ['+8 pp', 'Next-day retention']),
     ],
   ];
-}
-
-function nami(T) {
-  const labels = T(['准备', '助跑', '触球'], ['Set-up', 'Run-up', 'Strike']);
-  return `<section class="batch">
-    <div class="batchInner">
-    <div class="queueInfo"><div><small>LEEZY 10 &nbsp; / &nbsp; ${T('比赛日组图', 'Match day')}</small><h3>${T('批量高清放大', 'Batch upscale')}</h3></div><span></span></div>
-    <div class="queue">${each(
-      ['back', 'run', 'boot'],
-      (
-        file,
-        i,
-      ) => `<div class="job"><div><img src="./assets/angles/${file}.webp" alt=""/><i>${icon('Check')}</i></div>
-     <p><b>0${i + 1} &nbsp; ${labels[i]}</b><span></span></p><div class="jobLine"><i></i></div></div>`,
-    )}</div>
-    <div class="queueFoot"><span></span><strong></strong></div>
-    <div class="batchProgress"><i></i></div></div>
-  </section>`;
-}
-function animateBatch(el, t, en) {
-  const T = (a, b) => (en ? b : a);
-  let count = 0,
-    total = 0;
-  list(el, '.job', (job, i) => {
-    const p = fade(t, [0.025, 0.12, 0.21][i], [0.64, 0.8, 0.94][i]);
-    total += p;
-    if (p === 1) count++;
-    job.style.setProperty('--done', p);
-    job.classList.toggle('ready', p === 1);
-    at(job, 'p span').textContent =
-      p === 1 ? T('已完成', 'Ready') : p === 0 ? T('排队中', 'Queued') : T('处理中', 'Processing');
-  });
-  at(el, '.queueInfo span').textContent = count + ' / 3 ' + T('已完成', 'ready');
-  at(el, '.batchProgress i').style.transform = `scaleX(${total / 3})`;
-  at(el, '.queueFoot span').textContent =
-    count === 3
-      ? T('组图已处理完成，已发送通知', 'Photos ready. Notification sent.')
-      : T('后台处理中，完成后将发送通知', 'Processing in the background. We’ll notify you when ready.');
-  at(el, '.queueFoot strong').textContent = Math.floor((total / 3) * 100) + '%';
 }
 
 function plant(T) {
@@ -266,14 +228,14 @@ function animateDrawing(el, t, en) {
   el.classList.toggle('verified', t > 0.74);
 }
 function article(T) {
-  const names = T(['观察球门', '助跑触球', '球入网后'], ['The goal', 'The run-up', 'The net']);
+  const names = T(['推门避雨', '书中旧物', '雨后离店'], ['Shelter', 'A bookmark', 'Leaving']);
   return `<section class="articleEdit">
  <aside><h3>${icon('Waypoints')}${T('文章提纲', 'Outline')}</h3>
  <div class="outline">${each(names, (s, i) => `<div><i>0${i + 1}</i>${s}</div>`)}</div>
- <p>${T('第一人称', 'First person')}<br/>${T('现场纪实', 'Match report')}</p></aside>
+ <p>${T('第一人称', 'First person')}<br/>${T('生活随笔', 'Personal essay')}</p></aside>
  <div class="manuscript"><div class="sheet">
- <div class="proseHero"></div>
- <h3>${T('罚球前的几秒', 'Before the kick')}</h3>
+ <div class="proseHero" aria-hidden="true"><div class="fare"><small>${T('旅客车票', 'PASSENGER TICKET')}</small><strong>${T('远方', 'Away')} ${icon('ArrowRight')} ${T('故乡', 'Home')}</strong><i></i></div></div>
+ <h3>${T('街角的旧书店', 'The corner bookshop')}</h3>
  <div class="prose">${each(names, (_, i) => `<p><span></span></p>`)}</div>
  </div></div>
  <div class="rewrite">${icon('BrainCircuit')}<b></b></div>
@@ -282,16 +244,16 @@ function article(T) {
 function animateArticle(el, t, en) {
   const a = en
     ? [
-        'I look up. The keeper edges left, leaving a sliver of space by the far post.',
-        'I run up and kick the ball over the wall.',
-        'The net bulges. Only then do I hear the crowd.',
-        'My left foot plants. The ball curls over the wall and past the keeper’s glove.',
+        'The rain picks up. I push open the door of the corner bookshop.',
+        'I find a ticket inside an old book.',
+        'The rain stops. I carry the book out onto the wet street.',
+        'A faded ticket slips into my palm. The last stop is my hometown.',
       ]
     : [
-        '我抬头看了一眼球门。门将往左挪了半步，远角露出一条缝。',
-        '我开始助跑，一脚把球踢过了人墙。',
-        '球网兜住了球。我这才听见看台上的欢呼。',
-        '左脚踩实，右脚内侧擦过球面。球绕过人墙，贴着门将的指尖拐进远角。',
+        '雨忽然下大了，我推开街角旧书店的木门。',
+        '我翻开一本旧书，里面夹着一张车票。',
+        '雨停了，我带着那本书走回湿漉漉的街上。',
+        '我翻开一本旧书，一张褪色的车票滑到手心，终点站是我的故乡。',
       ];
   const writing = t > 0.73,
     select = fade(t, 0.596, 0.68) * (1 - fade(t, 0.935, 1));
@@ -335,12 +297,12 @@ function animateArticle(el, t, en) {
 export function screens(lang) {
   const T = (a, b) => (lang ? b : a);
   return each(cases(lang), ([name, label, phases, notes, [number, metric]], i) => {
-    const capture = record(i, lang);
+    const capture = i === 0 ? swarmRecord(lang) : record(i, lang);
     return `<article class="project" data-case="${i}" aria-label="${name}">
     <div class="product">
      <header class="appBar"><div class="appName"><i>${icon(col[i])}</i><h2>${name}</h2><em></em><span>${label}</span></div>
       <div class="demoTag">${capture.label}<b>0${i + 1}</b> / 04</div></header>
-     <div class="desk">${capture.ui}${[nami, plant, blueprint, article][i](T)}</div>
+     <div class="desk">${capture.ui}${i === 0 ? '' : [plant, blueprint, article][i - 1](T)}</div>
      <footer class="playByPlay">
       <div class="stageName">
        <div class="steps">${each(phases, (step, k) => `<span>${step}</span>${k < 2 ? icon('ChevronRight') : ''}`)}</div>
@@ -352,9 +314,11 @@ export function screens(lang) {
     </div></article>`;
   });
 }
-const starts = [0, 0.207, 0.513, 0.841];
+const standard = [0, 0.207, 0.513, 0.841];
+const swarmStages = [0, 0.184, 0.393, 0.798];
 export function updateProduct(el, t, lang, minimal) {
   const idx = +el.dataset.case;
+  const starts = idx === 0 ? swarmStages : standard;
   const stage = starts.findLastIndex((p) => p <= t);
   list(el, '.steps span', (v, i) => {
     v.classList.toggle('focus', i === stage);
@@ -366,18 +330,19 @@ export function updateProduct(el, t, lang, minimal) {
     v.style.opacity = arrive * (1 - exit);
     v.style.transform = minimal ? 'none' : `translate3d(0,${(1 - arrive) * -8 - 8 * exit}px,0)`;
   });
-  const score = fade(t, 0.811, 0.862);
+  const score = fade(t, starts[3] - 0.03, starts[3] + 0.021);
   at(el, '.steps').style.opacity = 1 - fade(score, 0, 0.52);
   const out = at(el, '.outcome');
   out.style.opacity = fade(score, 0.36, 1);
   out.style.transform = minimal ? 'none' : `translateY(${(1 - score) * 12}px)`;
   at(el, '.demoProgress i').style.transform = `scaleX(${t})`;
+  if (idx === 0) return updateSwarm(el, t, minimal);
   reveal(el, idx, t, minimal);
   const s = fraction(t, 0.495, 0.867);
   const frame = minimal ? Math.round(s * 4) / 4 : s;
   if (el.demoFrame !== frame || el.vertical !== innerWidth / innerHeight < 0.95) {
     el.demoFrame = frame;
     el.vertical = innerWidth / innerHeight < 0.95;
-    [animateBatch, animatePlant, animateDrawing, animateArticle][idx](el, frame, !!lang);
+    [animatePlant, animateDrawing, animateArticle][idx - 1](el, frame, !!lang);
   }
 }

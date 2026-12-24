@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { swarmPosition } from '../src/swarm.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { beat, works, stride, end, finishAt, anchors } from '../src/sequence.js';
@@ -52,17 +53,52 @@ test('The four screen walkthroughs are bilingual and do not need clicks', () => 
     for (const name of ['evidence', 'outcome', 'decision', 'sources']) {
       assert.equal((html.match(new RegExp(`class="${name}"`, 'g')) || []).length, 4);
     }
+    const nami = html.split('</article>')[0];
+    assert.doesNotMatch(
+      nami,
+      /组图|修图|批量上传|高清放大|球场|photos|angles|match day|queueFoot|nami-wide/i,
+    );
+    assert.match(nami, en ? /Public replay/ : /公开回放/);
+    assert.match(nami, en ? /shared review plan/ : /共享任务方案/);
+    assert.doesNotMatch(html, /罚球|球门|助跑|LEEZY|the keeper|kick-wide/);
     assert.doesNotMatch(html, /viewfinder|分镜|配音|剪辑|storyboard|<video/i);
-    for (const result of ['−50%', '−29.7%', '−37.5%', '+8', '35.4%', '26%']) assert.ok(html.includes(result));
+    for (const result of ['56', '−29.7%', '−37.5%', '+8', '26%']) assert.ok(html.includes(result));
     const captures = new Set(
       [...html.matchAll(/(?:src|srcset)="(\.\/assets\/work\/[^"]+)"/g)].map((m) => m[1]),
     );
-    assert.equal(captures.size, 27);
+    assert.equal(captures.size, 34);
+    assert.equal([...captures].filter((path) => path.includes('/swarm/')).length, 9);
     for (const file of captures) assert.ok(existsSync(new URL('../' + file, import.meta.url)), file);
     assert.doesNotMatch(
       html.replaceAll('xmlns="http://www.w3.org/2000/svg"', ''),
       /https?:|blob:|file:|\/Users\//,
     );
     assert.doesNotMatch(html, /<button|<a |onclick=|undefined/);
+  }
+});
+
+test('Public swarm replay visits the brief, planner, three search examples and report in both directions', () => {
+  for (const minimal of [false, true]) {
+    const times = [0, 0.25, 0.46, 0.58, 0.71, 0.88];
+    const states = times.map((t) => swarmPosition(t, minimal));
+    assert.deepEqual(
+      states.map((v) => v.phase),
+      [0, 1, 2, 3, 4, 5],
+    );
+    assert.deepEqual(
+      states.map((v) => v.result),
+      [0, 544, 1432, 2166, 2900, 3634],
+    );
+    assert.deepEqual(
+      times.toReversed().map((t) => swarmPosition(t, minimal)),
+      states.toReversed(),
+    );
+    let prev = 0;
+    for (let n = 0; n <= 400; n++) {
+      const p = swarmPosition(n / 400, minimal);
+      assert.ok(p.result >= prev && p.result <= 3634 && p.anchor > 0 && p.anchor < 1744);
+      if (minimal) assert.ok(Number.isInteger(p.phase));
+      prev = p.result;
+    }
   }
 });

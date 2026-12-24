@@ -520,7 +520,6 @@
   width: min(79%, 89vh);
   height: 90%;
 }
-.proseHero,
 #lastFrame {
   background: #080b0e url('./assets/cover.webp?v=18') 56% 20% / cover no-repeat;
 }

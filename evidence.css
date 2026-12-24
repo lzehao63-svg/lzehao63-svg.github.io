@@ -1,7 +1,6 @@
 /* The stage stays full bleed. The cursor and masks share the photograph's
    contain rectangle even when an address bar changes the viewport height. */
-.evidence,
-.batch {
+.evidence {
   position: absolute;
   inset: 0;
   container-type: size;
@@ -124,109 +123,6 @@
   color: var(--fg);
   font-size: var(--small);
 }
-.batch {
-  background: radial-gradient(ellipse at 62% 34%, #302c51, #13131f 84%);
-  display: grid;
-  place-items: center;
-}
-.batchInner {
-  width: min(90cqw, 166cqh);
-  display: grid;
-  gap: 3.25cqh;
-}
-.queueInfo,
-.queueFoot,
-.job p {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.queueInfo small {
-  font: var(--small) var(--mono);
-  color: var(--brand);
-  letter-spacing: 0.05em;
-}
-.queueInfo h3 {
-  font-size: 1.82em;
-  font-weight: 570;
-  letter-spacing: -0.045em;
-  margin-top: 0.12em;
-}
-.queueInfo span,
-.job span,
-.queueFoot {
-  font-size: var(--small);
-  color: var(--muted);
-}
-.queue {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.7vw;
-}
-.job > div:first-child {
-  height: 41cqh;
-  position: relative;
-  overflow: hidden;
-  border-radius: 0.78em;
-}
-.job img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  filter: saturate(calc(0.2 + 0.8 * var(--done))) brightness(calc(0.64 + 0.36 * var(--done)));
-  transform: scale(calc(1.05 - var(--done) * 0.05));
-}
-.job > div i:has(svg) {
-  display: grid;
-  place-items: center;
-  position: absolute;
-  top: 0.8em;
-  right: 0.8em;
-  width: 1.83em;
-  height: 1.83em;
-  border-radius: 100%;
-  background: var(--brand);
-  color: var(--ground);
-  opacity: 0;
-  transform: scale(0.72);
-  transition: 0.22s;
-}
-.job.ready > div i:has(svg) {
-  opacity: 1;
-  transform: scale(1);
-}
-.job.ready span,
-.queueFoot strong {
-  color: var(--brand);
-}
-.job p {
-  margin: 1.15em 0 0.72em;
-}
-.job p b {
-  font-weight: 520;
-}
-.jobLine,
-.batchProgress {
-  height: 4px;
-  background: var(--hair);
-  border-radius: 3px;
-  overflow: hidden;
-}
-.jobLine i,
-.batchProgress i {
-  display: block;
-  transform: scaleX(var(--done));
-  transform-origin: left;
-  background: var(--brand);
-  height: 100%;
-}
-.batchProgress {
-  height: 6px;
-}
-.queueFoot {
-  margin-top: 1.1cqh;
-}
 @media (max-aspect-ratio: 19/20) {
   .captureFrame {
     width: min(94cqw, calc(93cqh * var(--mobile)));
@@ -252,73 +148,11 @@
   .demoTag {
     font-size: min(2.95vw, 1.55dvh);
   }
-  .queue {
-    grid-template-columns: 1fr;
-    gap: 2.4cqh;
-  }
-  .queueInfo h3 {
-    font-size: 1.55em;
-  }
-  .job {
-    display: grid;
-    align-items: center;
-    grid-template-columns: 37% 1fr;
-    gap: 1em;
-  }
-  .job > div:first-child {
-    height: 17.5cqh;
-    grid-row: 1/3;
-  }
-  .job p {
-    align-self: end;
-    margin: 0;
-    font-size: 0.9em;
-  }
-  .jobLine {
-    align-self: start;
-  }
-  .job > div i:has(svg) {
-    font-size: 0.82em;
-    top: 0.46em;
-    right: 0.46em;
-  }
-  .job span {
-    font-size: 0.83em;
-  }
-  .queueFoot {
-    margin: 0;
-  }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 19/20) {
   .outcome strong {
     font-size: 1.75em;
   }
-  .job p {
-    margin: 0.55em 0;
-  }
-  .queueInfo h3 {
-    font-size: 1.25em;
-  }
-  .job > div:first-child {
-    height: 36cqh;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .job img {
-    transform: none;
-  }
-  .job > div i:has(svg) {
-    transition: none;
-  }
-}
-.project[data-case='0'] .locator svg {
-  display: none;
-}
-.project[data-case='0'] .locator {
-  box-shadow:
-    0 0 0 3px #ebefffa6,
-    0 0 0 8px #305cff24,
-    0 0 0 120vmax #0a0b2017;
 }
 .evidence {
   overflow: clip;
@@ -330,27 +164,197 @@
   }
 }
 
-.project[data-case='0'] .captureFrame {
-  overflow: visible;
+/* Replay at the source proportions. On small screens the output sits below the task. */
+.project[data-case='0'] .evidence {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 48% 21%, #383055, #151422 85%);
 }
-.project[data-case='0'] .captureFrame > picture {
+.swarmShell {
+  width: min(95cqw, 225cqh);
+  height: 94cqh;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
   overflow: hidden;
-  border-radius: inherit;
-  filter: brightness(calc(1 - var(--lift) * 0.54)) blur(calc(3px * var(--lift)));
+  border-radius: clamp(8px, 1.25vw, 22px);
+  background: #fff;
+  box-shadow: 0 2em 4em #07061254;
 }
-.isolate {
+.swarmShell img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.swarmHeader {
+  width: 100%;
+  overflow: hidden;
+  flex: none;
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 1px 0 #19172912;
+}
+.swarmBody {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46.39% 45.84%;
+  column-gap: 3.75%;
+  justify-content: center;
+  min-height: 0;
+  flex: 1;
+}
+.namiTasks,
+.namiResults {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+  mask-image: linear-gradient(transparent, #000 3%, #000 94%, transparent);
+}
+.namiRail {
+  position: relative;
+  will-change: transform;
+}
+.namiFocus {
   position: absolute;
-  inset: 0;
-  transform-origin: 37.9% 78.4%;
-  opacity: 0;
-  clip-path: inset(59.5% 50.4% 2.8% 26.2% round 1.3%);
+  border: clamp(1.5px, 0.15cqw, 3px) solid #7554fb;
+  box-shadow:
+    0 0 0 4px #7155f410,
+    0 4px 8px #48399f1f;
+  border-radius: 9px;
 }
-.project[data-case='0'] .locator {
-  filter: opacity(clamp(0, 1 - var(--lift) * 4, 1));
+.namiWire {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+.namiWire circle {
+  fill: white;
+  stroke: #6742ed;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 1px 4px #594bd35c);
+}
+.namiWire .wireDot {
+  fill: #7052ff;
+  stroke-width: 1;
+  stroke: white;
 }
 @media (max-aspect-ratio: 19/20) {
-  .isolate {
-    transform-origin: 75.6% 78.4%;
-    clip-path: inset(59.5% 0% 2.8% 52.7% round 3%);
+  .swarmShell {
+    height: 96cqh;
+    width: min(95cqw, 79cqh);
   }
+  .swarmHeader img {
+    width: 205%;
+  }
+  .swarmBody {
+    grid-template-columns: 100%;
+    grid-template-rows: 36% 61%;
+    align-content: space-between;
+  }
+  .namiFocus {
+    border-radius: 5px;
+  }
+  .namiWire circle {
+    r: 4px;
+  }
+  .project[data-case='0'] .appName span {
+    display: block;
+    font-size: 0.8em;
+  }
+  .project[data-case='0'] .appName em {
+    display: block;
+    margin: 0;
+  }
+  .project[data-case='0'] .sources {
+    font-size: 0;
+  }
+  .project[data-case='0'] .sources:after {
+    content: '公开回放';
+    font-size: min(2.95vw, 1.55dvh);
+  }
+  .project[data-case='0']:lang(en) .sources:after {
+    content: 'Replay';
+  }
+  .project[data-case='0']:lang(en) .appName :is(span, em) {
+    display: none;
+  }
+}
+.proseHero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  container-type: size;
+  background:
+    linear-gradient(114deg, #321e13a6, #895d3966 40%, #271910a1),
+    repeating-linear-gradient(89deg, #795935 1px, #664226 4px, #896946 14px, #603920 22px, #593822 28px);
+}
+.proseHero:before {
+  content: '';
+  position: absolute;
+  width: 68%;
+  height: 185%;
+  transform: rotate(7deg);
+  box-shadow:
+    0 0 0 5px #6b3825,
+    0 8px 28px #1e140b99;
+  background: linear-gradient(
+    90deg,
+    #d4b783 0,
+    #f5e4c3 14%,
+    #e9d2a7 45%,
+    #a28460 50%,
+    #e6cfa5 53%,
+    #f8eaca 90%,
+    #d8bd94
+  );
+}
+.proseHero:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, #2c18116b, transparent 38%, transparent 66%, #3b1f1255);
+}
+.fare {
+  position: relative;
+  transform: rotate(-9deg);
+  background: repeating-linear-gradient(49deg, #d89b6b, #ddb289 2px, #ecc69e 3px);
+  box-shadow: 0 4px 8px #4d341d80;
+  outline: 1px solid #77372399;
+  outline-offset: -4px;
+  width: min(63cqw, 198cqh);
+  height: 71%;
+  color: #622917;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-right: 9%;
+  gap: 4cqh;
+}
+.fare small {
+  font: 10cqh var(--mono);
+  letter-spacing: 0.24em;
+}
+.fare strong {
+  font:
+    700 min(18cqh, 5.2cqw) Georgia,
+    serif;
+  display: flex;
+  align-items: center;
+  gap: 0.56em;
+  white-space: nowrap;
+}
+.fare i {
+  border-left: 2px dashed #81452990;
+  position: absolute;
+  width: 14%;
+  height: 100%;
+  right: 0;
+  top: 0;
 }

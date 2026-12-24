@@ -1,5 +1,5 @@
 import { icon } from './icons.js?v=18';
-import { fade, mix } from './sequence.js?v=23';
+import { fade, mix } from './sequence.js?v=24';
 
 // A single scroll position selects the real interface, pointer, reconstructed
 // interaction and outcome. No timers or live connections to the products.
@@ -7,7 +7,7 @@ const mobile = '(max-aspect-ratio: 19/20)';
 const asset = './assets/work/';
 const records = [
   // name, entry progress, source aspect ratios (desktop/portrait)
-  [['nami', 0, 1475 / 665, 735 / 665]],
+  null,
   [
     ['mill-selected', 0, 1560 / 659, 1020 / 1403],
     ['mill-trend', 0.145, 1560 / 854, 1020 / 1309],
@@ -27,8 +27,8 @@ const records = [
   ]),
 ];
 function picture(name, book) {
-  const extension = book || name === 'nami' ? 'png' : 'webp';
-  const src = (suffix) => asset + name + '-' + suffix + '.' + extension;
+  const extension = book ? 'png' : 'webp';
+  const src = (suffix) => asset + name + '-' + suffix + '.' + extension + (book ? '?v=24' : '');
   return `<picture>
    <source media="${mobile}" srcset="${src(book ? 'editor' : 'mobile')}">
    <img src="${src('wide')}" alt="" decoding="async" fetchpriority="low">
@@ -37,15 +37,15 @@ function picture(name, book) {
 
 export function record(i, en) {
   const labels = en
-    ? ['360 Community · 2025', 'UI · Simulated data', 'UI · Sample part', 'Live UI · Sample text']
-    : ['360 社区 · 2025 客户端', '实屏 · 模拟数据', '实屏 · 示例零件', '现网实屏 · 示例文稿'];
+    ? [null, 'UI · Simulated data', 'UI · Sample part', 'Live UI · Sample text']
+    : [null, '实屏 · 模拟数据', '实屏 · 示例零件', '现网实屏 · 示例文稿'];
   const model = en
-    ? ['Queue demo', 'Signal demo', 'Geometry demo', 'Writing demo']
-    : ['队列演示', '信号演示', '参数演示', '写作演示'];
+    ? [null, 'Signal demo', 'Geometry demo', 'Writing demo']
+    : [null, '信号演示', '参数演示', '写作演示'];
   const layers = records[i]
     .map(
       ([name, , d, m]) => `<div class="plate" style="--wide:${d};--mobile:${m}">
-    <div class="captureFrame">${picture(name, i === 3)}${i === 0 ? `<div class="isolate">${picture(name, false)}</div>` : ''}${name === 'cad-before' ? `<div class="sweep">${picture('cad-after', false)}</div><i class="divider"></i>` : ''}</div>
+    <div class="captureFrame">${picture(name, i === 3)}${name === 'cad-before' ? `<div class="sweep">${picture('cad-after', false)}</div><i class="divider"></i>` : ''}</div>
   </div>`,
     )
     .join('');
@@ -58,13 +58,7 @@ export function record(i, en) {
 // Keyframes are aligned with actual controls in each responsive capture.
 // [time, desktop x/y, portrait x/y, plate, emphasis width/height in %].
 const stops = [
-  [
-    [0, 31, 16, 49, 16, 0, 6, 7],
-    [0.105, 45, 13.5, 89, 13.5, 0, 7, 8],
-    [0.174, 45, 13.5, 89, 13.5, 0, 7, 8],
-    [0.302, 37.9, 78.5, 74, 78.5, 0, 22.8, 37.5],
-    [0.5, 37.9, 78.5, 74, 78.5, 0, 22.8, 37.5],
-  ],
+  null,
   [
     [0, 24, 63, 49, 52, 0, 8, 8],
     [0.112, 37.7, 60, 74, 52, 0, 24, 36],
@@ -162,15 +156,6 @@ export function reveal(el, i, t, minimal) {
     layer.style.opacity = enter * (1 - leave);
     layer.style.transform = minimal ? 'none' : `translateY(${1.6 * (1 - enter - leave)}%)`;
   });
-  if (i === 0) {
-    // Enlarge the actual batch tool in place, keeping the original controls
-    // visible behind it. This layer reuses the browser's decoded screenshot.
-    const lift = minimal ? 0 : fade(t, 0.299, 0.493);
-    const tile = panel.querySelector('.isolate');
-    tile.style.opacity = fade(lift, 0, 0.08);
-    tile.style.transform = `translate(${(narrow ? -25.6 : 12.1) * lift}%, ${-28.4 * lift}%) scale(${1 + lift * (narrow ? 0.89 : 1.25)})`;
-    panel.style.setProperty('--lift', lift);
-  }
   if (i === 2) {
     const d = mix(narrow ? 18 : 24, narrow ? 82 : 76, fade(t, 0.186, 0.351));
     panel.style.setProperty('--split', d + '%');

@@ -1,6 +1,6 @@
-import { screens } from './products.js?v=23';
+import { screens } from './products.js?v=24';
 import { icon } from './icons.js?v=18';
-import { artwork } from './studio.js?v=23';
+import { artwork } from './studio.js?v=24';
 import { badge } from './badge.js?v=19';
 
 export const labels = [
@@ -23,8 +23,8 @@ const clubs = [
     '360',
     '产品经理',
     'Product Manager',
-    '在纳米 AI，我负责 AI 修图体验，协调研发、运营和客服推动批量上传与异步处理上线。我还做了多人协作的用户研究，设计了共享蜂群任务的初版方案。',
-    'At Nami AI, I coordinated engineering, operations and support to ship batch photo processing. I also researched team workflows and designed an initial proposal for shared agent tasks.',
+    '我负责纳米 AI 多人协作调研，设计了共享蜂群任务的初版方案。针对长任务排队，我协调研发、运营和客服，推动进度展示和完成通知上线。',
+    'I researched team workflows and proposed shared swarm tasks at Nami AI. I coordinated engineering, operations and support to ship progress tracking and completion alerts for long jobs.',
   ],
   [
     '2026 — 至今',
