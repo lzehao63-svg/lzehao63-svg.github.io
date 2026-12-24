@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { eyewear } from './eyewear.js?v=14';
 
 // Decimated TripoSR surface in metres relative to the head joint.
 // Rest positions, front UVs, sRGB + projection confidence and triangle indices.
@@ -205,7 +206,7 @@ function eyelids(scan, map) {
 
 export async function customHead(mobile) {
   const [data, front, back] = await Promise.all([
-    fetch(new URL('../assets/portrait13.bin', import.meta.url)).then((r) => r.arrayBuffer()),
+    fetch(new URL('../assets/portrait14.bin', import.meta.url)).then((r) => r.arrayBuffer()),
     photo('head'),
     photo('nape'),
   ]);
@@ -278,26 +279,28 @@ export async function customHead(mobile) {
     float lower=662.-10.*lidCurve*lidCurve+2.*lidCurve;
     float aperture= (1.-smoothstep(.83,1.02,abs(lidCurve)))*smoothstep(upper-2.,upper+2.,px.y)*(1.-smoothstep(lower-1.,lower+2.,px.y))*smoothstep(.06,.077,-hp.z);
     vec4 face=texture2D(front,scanUV);
-    vec4 nape=texture2D(back,vec2(.5+hp.x*4.13,.503-hp.y*3.25));
+    // Keep the rear projection inside the hairline as the camera orbits the ear.
+    float temple=smoothstep(.046,.076,abs(hp.x))*(1.-smoothstep(.005,.061,hp.y));
+    vec4 nape=texture2D(back,vec2(.5+hp.x*mix(4.13,3.12,temple),.503-hp.y*3.25));
     vec3 baked=pow(capture.rgb,vec3(2.2));
     float hair=(1.-smoothstep(.2,.55,capture.r))*(1.-smoothstep(.046,.081,-hp.z)*(1.-smoothstep(.017,.058,hp.y)));
     float weight=max(capture.a,smoothstep(.034,.071,-hp.z))*smoothstep(.43,.96,face.a);
     vec3 base=mix(baked,face.rgb,weight);
-    float rear=smoothstep(.013,.055,hp.z)*smoothstep(.50,.98,nape.a);
+    float rear=smoothstep(.002,.043,hp.z)*smoothstep(.50,.98,nape.a);
     base=mix(base,nape.rgb,rear*(.86+.14*hair));
     float neck=smoothstep(.070,.126,-hp.y);
     float occlusion=mix(1.,.56,neck*(1.-smoothstep(.048,.084,-hp.z)));
     float lips=1.-smoothstep(.35,1.,length((px-vec2(561.,944.))/vec2(126.,45.)));
     float skin=(1.-hair)*(1.-eyeshell)*(1.-neck)*(1.-lips)*smoothstep(.10,.43,base.r);
     // Preserve fine albedo but keep broad illumination out of the colour map.
-    vec3 tones=mix(vec3(.82,.775,.78),vec3(.99,.83,.7),hair);
+    vec3 tones=mix(vec3(.794,.778,.77),vec3(1.15,.91,.75),hair);
     diffuseColor.rgb=base*tones*occlusion;
     diffuseColor.rgb*=1.+.31*eyeshell+.31*lips;
     // Keep natural shadow detail in the eyelids, brow, nostrils and lip line.
     float midface=smoothstep(.043,.078,-hp.z)*(1.-smoothstep(.043,.076,hp.y))*(1.-smoothstep(.081,.106,-hp.y));
     float soft=max(eyeshell,midface);
-    diffuseColor.rgb+=vec3(.027,.022,.017)*soft*(1.-smoothstep(.015,.23,base.r));
-    diffuseColor.rgb+=vec3(.0114,.0066,.0046)*hair;
+    diffuseColor.rgb+=vec3(.026,.022,.018)*soft*(1.-smoothstep(.015,.23,base.r));
+    diffuseColor.rgb+=vec3(.027,.0122,.0069)*hair;
     float browShade=smoothstep(.007,.038,hp.y)*(1.-smoothstep(.041,.073,hp.y))*smoothstep(.049,.091,-hp.z);
     diffuseColor.rgb*=1.-.055*browShade;
     vec2 surface=hp.xy+vec2(.53,.17)*hp.z;
@@ -330,7 +333,7 @@ export async function customHead(mobile) {
      vec2 perturb=vec2(-wet.x,wet.y)*.48+skin*(pore*.078+specTiles*.032);
      float strand=dot(base,vec3(.2126,.7152,.0722));
      vec2 grad=vec2(dFdx(strand),dFdy(strand));
-     perturb+=clamp(grad*2.75,vec2(-.24),vec2(.24))*hair;
+     perturb+=clamp(grad*1.36,vec2(-.24),vec2(.24))*hair;
      normal=normalize(normal+tangent*perturb.x+binorm*perturb.y);
        `,
         )
@@ -347,11 +350,11 @@ export async function customHead(mobile) {
     vec3 warm=diffuseColor.rgb*vec3(1.,.84,.8);
     outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.48+.48*wrap),skin*.43);
     outgoingLight+=warm*(.16+.17*ear+.105*(1.-wrap))*(1.-hair);
-    outgoingLight+=side*edge*(.20+.65*hair);
+    outgoingLight+=side*edge*(.20+.42*hair);
     float spec=pow(max(dot(normal,normalize(vec3(-.49,.43,.78))),0.),47.);
     float sheen2=pow(max(dot(normal,normalize(vec3(.67,.31,.58))),0.),39.);
-    outgoingLight+=vec3(1.,.89,.76)*spec*(.036*sheen+.08*lips+.043*hair);
-    outgoingLight+=vec3(.56,.75,1.)*sheen2*(.022*sheen+.04*lips+.051*hair);
+    outgoingLight+=vec3(1.,.89,.76)*spec*(.036*sheen+.08*lips+.018*hair);
+    outgoingLight+=vec3(.56,.75,1.)*sheen2*(.022*sheen+.04*lips+.043*hair);
     outgoingLight+=vec3(1.,.95,.85)*water*(.044+.6*spec+.58*sheen2);
     // Light reflected by individual wet locks rather than a plastic cap.
     float glintHair=smoothstep(.009,.083,strand);
@@ -379,6 +382,9 @@ export async function customHead(mobile) {
     float jawline=.089-.052*pow(min(1.,abs(hp.x)/.072),1.72);
     float recess=(1.-smoothstep(.045,.087,-hp.z))*smoothstep(.0,.04,-hp.z)*smoothstep(jawline-.01,jawline+.008,-hp.y);
     outgoingLight*=1.-.22*recess;
+    // Small local variation from the reference at the cheek. Keep the detail on the mesh.
+    float spot=length((px-vec2(330.,702.))/vec2(5.4,6.4));
+    outgoingLight*=1.-.47*(1.-smoothstep(.25,1.,spot))*midface;
     // Ease the reflected fill into the throat below the jaw.
     float throat=smoothstep(.089,.109,-hp.y)*(1.-smoothstep(.043,.077,-hp.z));
     outgoingLight=mix(outgoingLight,base*vec3(.35,.33,.32)+.014,throat*.43);
@@ -389,6 +395,9 @@ export async function customHead(mobile) {
         );
   };
   const head = new T.Mesh(g, mat);
+  const specs = eyewear(g);
+  head.add(specs);
+  head.userData.specs = specs;
   const lids = eyelids(g, front);
   if (lids) {
     lids.visible = false;
@@ -399,6 +408,7 @@ export async function customHead(mobile) {
   let portraitStart;
   head.userData.alignCollar = (neck, t, view) => {
     const close = view === 'face';
+    specs.visible = close && head.userData.wearing !== false;
     // Fast closure, slower reopening. Avoid blinking in static frames.
     if (!close || reduced.matches) portraitStart = undefined;
     else if (portraitStart === undefined) portraitStart = t;

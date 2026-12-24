@@ -1,15 +1,15 @@
 import * as T from 'three';
-import { createStadium } from './stadium.js?v=13';
-import { createBall } from './ball.js?v=13';
+import { createStadium } from './stadium.js?v=14';
+import { createBall } from './ball.js?v=14';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const mix = (a, b, v) => a + (b - a) * v;
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const V = (...args) => new T.Vector3(...args);
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
-import { createPlayer } from './player.js?v=13';
-import { matchKit, crewNeck } from './kit.js?v=13';
-import { customHead } from './head.js?v=13';
+import { createPlayer } from './player.js?v=14';
+import { matchKit, crewNeck } from './kit.js?v=14';
+import { customHead } from './head.js?v=14';
 import { sampleStrike, loadMotion } from './motion.js';
 const { PI, cos, sin } = Math;
 function shadow(scaleX, scaleZ, alpha) {
@@ -440,7 +440,7 @@ export async function initMatch(container) {
     renderer.setSize(W, H, false);
   }
   resize();
-  function frame(t, wall, view = 'back', pan = 0, target = 1, progress = 1) {
+  function frame(t, wall, view = 'back', pan = 0, target = 1, progress = 1, wearing = true) {
     if (W !== container.clientWidth || H !== container.clientHeight) resize();
     const b = sampleStrike(t, player.restPose);
     player.pose(b);
@@ -449,7 +449,10 @@ export async function initMatch(container) {
       player.head.quaternion.slerp(
         new T.Quaternion().setFromEuler(
           new T.Euler(
-            -0.028 + 0.017 * sin(wall * 1.46) - 0.025 * sin(wall * 0.8),
+            -0.054 -
+              (view === 'face' ? 0.024 * Math.abs(pan) : 0) +
+              0.017 * sin(wall * 1.46) -
+              0.025 * sin(wall * 0.8),
             -0.158 + 0.055 * sin(wall * 0.81) - 0.026 * cos(wall * 0.57),
             0.005 + 0.014 * sin(wall * 0.56),
             'YXZ',
@@ -458,6 +461,7 @@ export async function initMatch(container) {
         smooth((-t - 1.6) / 0.6) * 0.88,
       );
     }
+    face.userData.wearing = wearing && view === 'face';
     face.userData.alignCollar(player.bones.neck, wall, view);
     const root = b.hips,
       head = b.head;
@@ -507,13 +511,23 @@ export async function initMatch(container) {
       close = false;
     const z = 1 - progress;
     if (view === 'face') {
+      const turn = -pan * 0.809 + 0.042 * sin(wall * 0.44);
+      const distance = 1.9 + 0.38 * z;
+      // Pivot on the middle of the face, not on the neck.
+      const fx = 0.007,
+        fz = -0.048,
+        bearing = -0.082 + turn + 0.28 * z;
       pos
         .copy(head)
-        .add(V(0.191 + 0.81 * sweep + 0.7 * z, -0.138 + 0.062 * z - 0.02 * narrow, -1.9 - 0.36 * z));
-      aim.copy(head);
-      aim.y -= 0.02 + 0.02 * narrow;
-      aim.x += 0.002 - 0.004 * narrow;
-      lens = Math.max(11.4 + narrow * 5.25, 7.3 / cam.aspect);
+        .add(
+          V(
+            fx - Math.sin(bearing) * distance,
+            -0.131 + 0.042 * z - 0.014 * narrow + 0.043 * Math.abs(pan),
+            fz - Math.cos(bearing) * distance,
+          ),
+        );
+      aim.copy(head).add(V(fx, -0.021 - 0.019 * narrow, fz));
+      lens = Math.max(11.12 + narrow * 5.21 + Math.abs(pan) * narrow * 0.48, 7.61 / cam.aspect);
       close = true;
     } else if (view === 'back') {
       pos.copy(root).add(V(-0.49 + 0.69 * sweep - z * 0.57, 0.155 + z * 0.27, 1.97 + 0.76 * z));

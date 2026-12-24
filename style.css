@@ -119,7 +119,7 @@ ul {
 .poster,
 .standin {
   z-index: -4;
-  background: #0a1115 url('./assets/cover.webp?v=13') 56% 20% / cover no-repeat;
+  background: #0a1115 url('./assets/cover.webp?v=14') 56% 20% / cover no-repeat;
 }
 .wash {
   z-index: -3;
@@ -798,14 +798,6 @@ body:not([data-mode='home']) .home {
 .standin {
   background-position: center;
 }
-.standin[data-current='face'] {
-  background-image: url('./assets/angles/face.webp?v=13');
-}
-@media (max-aspect-ratio: 3/4) {
-  .standin[data-current='face'] {
-    background-image: url('./assets/angles/face-portrait.webp?v=13');
-  }
-}
 #render,
 #render canvas {
   display: block;
@@ -1121,7 +1113,7 @@ body:not([data-mode='home']) .home {
   justify-content: space-between;
   background:
     linear-gradient(100deg, #121007ad, transparent 85%),
-    url('./assets/cover.webp?v=13') center 32% / cover;
+    url('./assets/cover.webp?v=14') center 32% / cover;
   border: 1px solid #eccc8859;
 }
 .player-card:after {
@@ -1647,7 +1639,7 @@ time,
   gap: 15px;
 }
 .frame.f0 {
-  background: url('./assets/cover.webp?v=13') 95% 42%/126% auto no-repeat;
+  background: url('./assets/cover.webp?v=14') 95% 42%/126% auto no-repeat;
 }
 #director {
   position: absolute;
@@ -1690,6 +1682,7 @@ time,
   border-color: var(--gold);
 }
 .scoreboard {
+  white-space: nowrap;
   display: flex;
   align-items: stretch;
   transform: skew(-7deg);
@@ -2161,5 +2154,155 @@ time,
   }
   .fallback .standin[data-current='tunnel'] {
     background-size: 100% auto;
+  }
+}
+
+#film.portraying {
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+#film.portraying:active {
+  cursor: grabbing;
+}
+.portrait-tools {
+  position: absolute;
+  left: 50%;
+  bottom: max(calc(6.4svh + 4px), 39px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  transform: translateX(-50%);
+  padding: 3px;
+  border: 1px solid #fcf7dc4d;
+  background: #07111ec4;
+  border-radius: 7px;
+  backdrop-filter: blur(14px);
+  animation: portrait-in 0.33s ease-out;
+}
+.portrait-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 39px;
+  min-width: 41px;
+  gap: 9px;
+  border-radius: 4px;
+  color: #fff;
+  transition:
+    transform 0.24s,
+    background 0.22s,
+    opacity 0.22s;
+}
+.portrait-tools button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.portrait-tools button:enabled:hover {
+  background: #fff2;
+  transform: scale(1.035);
+}
+.portrait-tools button:enabled:active {
+  transform: scale(0.94);
+}
+#eyewear {
+  padding: 0 13px;
+  font-weight: 550;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#eyewear i {
+  display: flex;
+  color: var(--gold);
+}
+#eyewear .icon {
+  width: 22px;
+  height: 22px;
+}
+@keyframes portrait-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 9px);
+  }
+}
+@media (max-width: 1100px) {
+  .portrait-tools {
+    bottom: auto;
+    top: calc(clamp(20px, 4.7vh, 64px) + 62px);
+    left: auto;
+    right: var(--pad);
+    transform: none;
+    animation-name: appear;
+  }
+}
+@media (max-width: 1100px) and (min-aspect-ratio: 3/4) {
+  .portrait-tools {
+    top: 50%;
+    transform: translateY(-50%);
+    flex-direction: column;
+  }
+  #eyewear {
+    padding: 0 8px;
+  }
+  #eyewear span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(100%);
+  }
+}
+@media (max-aspect-ratio: 3/4) {
+  .portrait-tools {
+    top: calc(max(17px, env(safe-area-inset-top)) + 51px);
+    right: var(--pad);
+    bottom: auto;
+    left: auto;
+    transform: none;
+    padding: 2px;
+    animation-name: appear;
+  }
+  .portrait-tools button {
+    min-width: 37px;
+    height: 34px;
+    gap: 5px;
+  }
+  #eyewear {
+    font-size: 13px;
+    padding: 0 7px;
+  }
+}
+@media (max-width: 370px) {
+  .scoreboard > * {
+    padding: 0 6px;
+    font-size: 15px;
+  }
+  .scoreboard time {
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  .ticker {
+    letter-spacing: 0.06em;
+    font-size: 10px;
+  }
+  #eyewear span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(100%);
+  }
+}
+@media (max-aspect-ratio: 3/4) and (max-height: 700px) {
+  .portrait-tools {
+    top: calc(max(17px, env(safe-area-inset-top)) + 46px);
+  }
+  .portrait-tools button {
+    height: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portrait-tools,
+  .portrait-tools button {
+    animation: none;
+    transition: none;
   }
 }

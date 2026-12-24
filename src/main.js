@@ -1,6 +1,6 @@
-import { icon } from './icons.js';
+import { icon } from './icons.js?v=14';
 
-import { chapter, labels, links, names, number } from './content.js?v=13';
+import { chapter, labels, links, names, number } from './content.js?v=14';
 import { setSound, soundMode, cue } from './audio.js';
 const $ = (s) => document.querySelector(s),
   all = (s) => Array.from(document.querySelectorAll(s));
@@ -257,7 +257,63 @@ function cameraLabel() {
   resetLens();
 }
 $('.backdrop').onclick = $('.lens').onclick = () => seeAngle(lens + 1);
+let wearing = true,
+  orbit = 0,
+  rotation = 0,
+  dragging = null;
+const closeUp = () => mode === 'film' && phase === 'intro' && take === 1;
+const toolbar = $('.portrait-tools');
+function portraitControls() {
+  toolbar.hidden = !closeUp();
+  $('#film').classList.toggle('portraying', closeUp());
+  if (!closeUp()) {
+    orbit = rotation = 0;
+    dragging = null;
+    return;
+  }
+  setLabel(toolbar, t2('球员特写', 'Player portrait'));
+  setLabel($('#portrait-left'), t2(orbit > 0.45 ? '回到正面' : '向左转', 'Turn left'));
+  setLabel($('#portrait-right'), t2(orbit < -0.45 ? '回到正面' : '向右转', 'Turn right'));
+  $('#portrait-left').disabled = orbit < -0.95;
+  $('#portrait-right').disabled = orbit > 0.95;
+  $('#eyewear span').textContent = wearing ? t2('摘眼镜', 'Remove glasses') : t2('戴眼镜', 'Put on glasses');
+}
+function setOrbit(value) {
+  orbit = Math.max(-1, Math.min(1, value));
+  if (reduced.matches || still || dragging) rotation = orbit;
+  changed = true;
+  if (!dragging) portraitControls();
+  drawNow();
+}
+$('#portrait-left').onclick = () => setOrbit(orbit > 0.12 ? 0 : -1);
+$('#portrait-right').onclick = () => setOrbit(orbit < -0.12 ? 0 : 1);
+$('#eyewear').onclick = () => {
+  transition(() => {
+    wearing = !wearing;
+    changed = true;
+    portraitControls();
+    drawNow();
+  });
+};
+const film = $('#film');
+film.addEventListener('pointerdown', (e) => {
+  if (!closeUp() || e.button !== 0 || !e.isPrimary || e.target.closest('button')) return;
+  dragging = { id: e.pointerId, x: e.clientX, start: rotation };
+  film.setPointerCapture(e.pointerId);
+});
+film.addEventListener('pointermove', (e) => {
+  if (dragging?.id !== e.pointerId) return;
+  setOrbit(dragging.start + (e.clientX - dragging.x) / Math.min(innerWidth * 0.36, 335));
+});
+function finishDrag(e) {
+  if (dragging?.id !== e.pointerId) return;
+  dragging = null;
+  setOrbit(still ? Math.round(orbit) : Math.abs(orbit) < 0.07 ? 0 : orbit);
+}
+film.addEventListener('lostpointercapture', finishDrag);
+film.addEventListener('pointercancel', finishDrag);
 function updateHud() {
+  portraitControls();
   $('#director').dataset.replay = replay ? 'yes' : 'no';
 
   const scoring = phase === 'result',
@@ -422,9 +478,14 @@ $('#director').onclick = (e) => {
 };
 function setStill(view) {
   const el = $('.standin');
-  if (el.dataset.current !== view) {
+  const side = orbit > 0.5 ? '-right' : orbit < -0.5 ? '-left' : '';
+  const portrait = matchMedia('(max-aspect-ratio: 3/4)').matches;
+  const variant =
+    view === 'face' ? 'face' + (wearing ? '' : '-bare') + side + (portrait ? '-portrait' : '') : view;
+  if (el.dataset.variant !== variant) {
     el.dataset.current = view;
-    el.style.backgroundImage = view === 'face' ? '' : 'url("./assets/angles/' + view + '.webp?v=13")';
+    el.dataset.variant = variant;
+    el.style.backgroundImage = 'url("./assets/angles/' + variant + '.webp?v=14")';
   }
 }
 function fallback() {
@@ -446,7 +507,7 @@ async function prepare() {
   if (pending) return;
   pending = (async () => {
     try {
-      const mod = await import('./match.js?v=13');
+      const mod = await import('./match.js?v=14');
       const test = document.createElement('canvas').getContext('webgl2');
       if (!test) return fallback();
       test.getExtension('WEBGL_lose_context')?.loseContext();
@@ -529,6 +590,10 @@ function draw(now) {
     if (key === 'back' || key === 'face') time = -5.25 + 1.2 * Math.sin(wall * 0.8);
   }
   offset += (pan - offset) * 0.089;
+  if (key === 'face' && !dragging) {
+    rotation += (orbit - rotation) * (1 - Math.exp(-Math.max(0.015, dt) * 8.5));
+    if (Math.abs(orbit - rotation) < 0.0006) rotation = orbit;
+  }
   let coords;
   if (still) {
     let image = key;
@@ -552,9 +617,10 @@ function draw(now) {
         time,
         wall,
         key,
-        reduced.matches ? 0 : offset,
+        key === 'face' ? (live ? rotation : 0) : reduced.matches ? 0 : offset,
         live ? pick : 1,
         1 - Math.pow(1 - u, 3),
+        wearing,
       );
     } catch (err) {
       console.warn('Scene render failed', err.message);
@@ -601,6 +667,7 @@ function route(next, index = 0, selected = 0) {
   last = 0;
   changed = true;
   pan = offset = 0;
+  if (mode !== 'film') portraitControls();
   if (mode === 'home') {
     ++folioEpoch;
     playing = false;
@@ -704,6 +771,11 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (mode === 'home' || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (closeUp() && ['ArrowLeft', 'ArrowRight', 'Home'].includes(e.key)) {
+    e.preventDefault();
+    setOrbit(e.key === 'Home' ? 0 : Math.round(orbit) + (e.key === 'ArrowRight' ? 1 : -1));
+    return;
+  }
   if (e.key === 'Escape') {
     e.preventDefault();
     back();
@@ -739,7 +811,7 @@ document.addEventListener('keydown', (e) => {
   } else navigate(links[(section + step + 4) % 4]);
 });
 window.addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse') pan = (e.clientX / innerWidth) * 2 - 1;
+  if (e.pointerType === 'mouse' && !closeUp()) pan = (e.clientX / innerWidth) * 2 - 1;
 });
 document.addEventListener('visibilitychange', () => {
   last = 0;

@@ -6,6 +6,8 @@
 
 在终场前主罚一次任意球。观察人墙，切换到主罚视角，在球门上点选目标再射门。可以定格、换机位，或从转播席、跟拍、门内和球路四个角度回看同一次射门。
 
+在[球员特写](https://lzehao63-svg.github.io/?v=14#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。眼镜可以摘戴，比赛镜头会自动摘下。关闭 WebGL 或偏好减少动态效果时，可切换预渲染视角。
+
 个人站的[档案](https://lzehao63-svg.github.io/#profile)、[生涯](https://lzehao63-svg.github.io/#career)、[项目](https://lzehao63-svg.github.io/#projects)和[能力](https://lzehao63-svg.github.io/#skills)均可直接进入。点击卡片、公司名、项目或雷达维度会同步切换球场视角。点击球场可以切换本节机位。使用左右键切换章节或调整瞄准位置，Esc 返回首页。
 
 ## 本地预览
@@ -16,7 +18,7 @@
 | --- | --- |
 | `src/main.js` | 交互状态、转播图形、射门、回放和页面导航 |
 | `src/match.js` | 多机位、落点、门将、人墙和球路模拟 |
-| `src/player.js`、`src/kit.js`、`src/head.js`、`src/motion.js` | 球衣、骨骼、头部细节和动捕重定向 |
+| `src/player.js`、`src/kit.js`、`src/head.js`、`src/eyewear.js`、`src/motion.js` | 球衣、骨骼、头部细节和动捕重定向 |
 | `src/ball.js`、`src/stadium.js` | 比赛用球、草皮、看台和球网形变 |
 | `src/content.js` | 中英文档案、项目和技能 |
 | `src/audio.js` | Web Audio 球场合成音效，默认静音 |
@@ -29,8 +31,9 @@
 - [CMU Graphics Lab Motion Capture Database](https://github.com/una-dinosauria/cmu-mocap/tree/master/data/010) 的 10_06 和 10_03 组合为主罚动作。Bruce Hahne 转为 BVH，[使用说明](https://github.com/una-dinosauria/cmu-mocap/blob/master/READMEFIRST.txt#L170-L184)。本站使用经过重定向和触地修正的关节数据。
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - 使用 Tripo AI 与 Stability AI 的 [TripoSR](https://github.com/VAST-AI-Research/TripoSR) 和[公开权重](https://huggingface.co/stabilityai/TripoSR)在本地分别重建身体与头部。上游项目采用 [MIT 许可](licenses/triposr.txt)。
-- `assets/athlete.glb` 为绑定后的身体。运行时单独载入 `assets/portrait13.bin`，在头部关节上装配脸、后脑与发束。眼睑用贴合面部网格的形态键控制。眨眼和视线由程序驱动。身体和头部的正反面纹理由 WebGL 在模型空间合成。号码、布料、雨水和皮肤的效果均依赖网页着色器。
+- `assets/athlete.glb` 为绑定后的身体。运行时单独载入 `assets/portrait14.bin`，在头部关节上装配脸、后脑与发束。眼睑用贴合面部网格的形态键控制。眨眼和视线由程序驱动。身体和头部的正反面纹理由 WebGL 在模型空间合成。号码、布料、雨水和皮肤的效果均依赖网页着色器。
 - 头部在离线阶段用 [MediaPipe Face Landmarker](https://github.com/google-ai-edge/mediapipe/tree/0a0541531ec732e08fab930b9439da8d5e4b7d04/mediapipe/modules/face_geometry) 定位五官。用 [PyGeM](https://github.com/mathLab/PyGeM/tree/18abffc9dc442ef1e911571fa1ccfa5497eb72df) 的薄板样条拟合面部，再用 [libigl](https://github.com/libigl/libigl-python-bindings) 的 ARAP 求解约束下的局部形状。下颌和衣领分别跟随头部与颈部关节。
+- 以已有头模为基础，使用 [eos](https://github.com/patrikhuber/eos/tree/ce984207a51c2edd2e7568a64fec9b98ef61aeed) 的正交相机估计和多视图线性形状拟合，通过八张实拍共同调整同一张网格。使用自定义形变基，随后手工修整侧面轮廓。原始照片、关键点和第三方统计人脸模型均不随网页发布。眼镜为独立的三维部件。
 - [3DDFA_V2](https://github.com/cleardusk/3DDFA_V2/tree/1b6c67601abffc1e9f248b291708aef0e43b55ae) 仅用于本地对比渲染帧的比例，网站不包含其权重或拟合网格。
 - 封面和建模参考采用 AI 辅助创作，角色为个人形象的艺术化近似。原始照片未包含在仓库中。
 
