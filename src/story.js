@@ -66,10 +66,11 @@ function scene(progress, from, to, el, f = 0.24) {
 function backdrop(t) {
   const i =
     t < 1.8 ? 0 : t < 3.85 ? 1 : t < 4.7 ? 2 : t < 6.65 ? 3 : t < 7.42 ? 4 : t < 7.79 ? 5 : t < 8.38 ? 6 : 7;
-  let key = stills[i];
+  const key =
+    t >= 5.6 && t < 6.65 ? (innerWidth > innerHeight ? 'kick-wide' : 'kick-tall') : 'angles/' + stills[i];
   $('#fallback').classList.toggle('headshot', t < 5.6);
   if (key !== thumbnail) {
-    $('#fallback').style.backgroundImage = `url("./assets/angles/${key}.webp")`;
+    $('#fallback').style.backgroundImage = `url("./assets/${key}.webp")`;
     thumbnail = key;
   }
 }
