@@ -29,7 +29,9 @@
 - [CMU Graphics Lab Motion Capture Database](https://github.com/una-dinosauria/cmu-mocap/tree/master/data/010) 的 10_06 和 10_03 组合为主罚动作。Bruce Hahne 转为 BVH，[使用说明](https://github.com/una-dinosauria/cmu-mocap/blob/master/READMEFIRST.txt#L170-L184)。本站使用经过重定向和触地修正的关节数据。
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - 使用 Tripo AI 与 Stability AI 的 [TripoSR](https://github.com/VAST-AI-Research/TripoSR) 和[公开权重](https://huggingface.co/stabilityai/TripoSR)在本地分别重建身体与头部。上游项目采用 [MIT 许可](licenses/triposr.txt)。
-- `assets/athlete.glb` 为绑定后的身体。运行时单独载入 `assets/portrait12.bin`，在头部关节上装配脸、后脑与发束。重新调整了面宽、眼距和下颌比例，眼睑用贴合面部网格的形态键控制。眨眼和视线由程序驱动。身体和头部的正反面纹理由 WebGL 在模型空间合成。号码、布料、雨水和皮肤的效果均依赖网页着色器。
+- `assets/athlete.glb` 为绑定后的身体。运行时单独载入 `assets/portrait13.bin`，在头部关节上装配脸、后脑与发束。眼睑用贴合面部网格的形态键控制。眨眼和视线由程序驱动。身体和头部的正反面纹理由 WebGL 在模型空间合成。号码、布料、雨水和皮肤的效果均依赖网页着色器。
+- 头部在离线阶段用 [MediaPipe Face Landmarker](https://github.com/google-ai-edge/mediapipe/tree/0a0541531ec732e08fab930b9439da8d5e4b7d04/mediapipe/modules/face_geometry) 定位五官。用 [PyGeM](https://github.com/mathLab/PyGeM/tree/18abffc9dc442ef1e911571fa1ccfa5497eb72df) 的薄板样条拟合面部，再用 [libigl](https://github.com/libigl/libigl-python-bindings) 的 ARAP 求解约束下的局部形状。下颌和衣领分别跟随头部与颈部关节。
+- [3DDFA_V2](https://github.com/cleardusk/3DDFA_V2/tree/1b6c67601abffc1e9f248b291708aef0e43b55ae) 仅用于本地对比渲染帧的比例，网站不包含其权重或拟合网格。
 - 封面和建模参考采用 AI 辅助创作，角色为个人形象的艺术化近似。原始照片未包含在仓库中。
 
 ## 开源组件

@@ -1,15 +1,15 @@
 import * as T from 'three';
-import { createStadium } from './stadium.js?v=12';
-import { createBall } from './ball.js?v=12';
+import { createStadium } from './stadium.js?v=13';
+import { createBall } from './ball.js?v=13';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const mix = (a, b, v) => a + (b - a) * v;
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const V = (...args) => new T.Vector3(...args);
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
-import { createPlayer } from './player.js?v=12';
-import { matchKit, crewNeck } from './kit.js?v=12';
-import { customHead } from './head.js?v=12';
+import { createPlayer } from './player.js?v=13';
+import { matchKit, crewNeck } from './kit.js?v=13';
+import { customHead } from './head.js?v=13';
 import { sampleStrike, loadMotion } from './motion.js';
 const { PI, cos, sin } = Math;
 function shadow(scaleX, scaleZ, alpha) {
@@ -407,7 +407,7 @@ export async function initMatch(container) {
   player.root.add(spray.object);
   player.head.add(face);
   player.bones.neck.add(crewNeck());
-  face.position.set(0, -0.009, -0.009);
+  face.position.set(0, -0.016, -0.009);
   const ambient = new T.HemisphereLight(0xe1f1ff, 0x827363, 1.27);
   const key = new T.DirectionalLight(0xffe3c5, 2.32);
   key.position.set(5, 6, 1);
@@ -449,9 +449,9 @@ export async function initMatch(container) {
       player.head.quaternion.slerp(
         new T.Quaternion().setFromEuler(
           new T.Euler(
-            -0.145 + 0.031 * sin(wall * 1.46) - 0.037 * sin(wall * 0.8),
-            -0.291 + 0.11 * sin(wall * 0.81) - 0.045 * cos(wall * 0.57),
-            0.008 + 0.021 * sin(wall * 0.56),
+            -0.028 + 0.017 * sin(wall * 1.46) - 0.025 * sin(wall * 0.8),
+            -0.158 + 0.055 * sin(wall * 0.81) - 0.026 * cos(wall * 0.57),
+            0.005 + 0.014 * sin(wall * 0.56),
             'YXZ',
           ),
         ),
@@ -509,11 +509,11 @@ export async function initMatch(container) {
     if (view === 'face') {
       pos
         .copy(head)
-        .add(V(0.169 + 0.82 * sweep + 0.72 * z, -0.152 + 0.04 * z - 0.086 * narrow, -1.9 - 0.36 * z));
+        .add(V(0.191 + 0.81 * sweep + 0.7 * z, -0.138 + 0.062 * z - 0.02 * narrow, -1.9 - 0.36 * z));
       aim.copy(head);
-      aim.y -= 0.019 + 0.022 * narrow;
-      aim.x += 0.017 - 0.014 * narrow;
-      lens = 11.4 + narrow * 5.25;
+      aim.y -= 0.02 + 0.02 * narrow;
+      aim.x += 0.002 - 0.004 * narrow;
+      lens = Math.max(11.4 + narrow * 5.25, 7.3 / cam.aspect);
       close = true;
     } else if (view === 'back') {
       pos.copy(root).add(V(-0.49 + 0.69 * sweep - z * 0.57, 0.155 + z * 0.27, 1.97 + 0.76 * z));
@@ -579,15 +579,15 @@ export async function initMatch(container) {
     // A bank of cool stadium lamps, a warmer key and an edge light from the tunnel.
     const portrait = view === 'face';
     if (close) {
-      ambient.intensity = portrait ? 0.59 : 1.29;
+      ambient.intensity = portrait ? 0.93 : 1.29;
       ambient.color.setHex(0xc9ddff);
       ambient.groundColor.setHex(0x8a7166);
-      key.position.set(4.0, 4.7, portrait ? -3.5 : 4.0);
+      key.position.set(4.0, 4.7, portrait ? -4.5 : 4.0);
       key.color.setHex(0xffebd7);
-      key.intensity = portrait ? 2.21 : 2.58;
+      key.intensity = portrait ? 2.0 : 2.58;
       rim.position.set(-4.3, 2.65, portrait ? 0.89 : -4.7);
       rim.color.setHex(0xb2dcff);
-      rim.intensity = portrait ? 4.29 : 4.52;
+      rim.intensity = portrait ? 3.68 : 4.52;
       edge.position.set(2.2, 3.1, portrait ? 4.8 : -3.7);
       edge.color.setHex(0xffddaa);
       edge.intensity = portrait ? 4.77 : 3.92;
