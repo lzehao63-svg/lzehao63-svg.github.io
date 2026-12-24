@@ -63,8 +63,8 @@ export function lensAt(p, aspect, root, ball, position, aim) {
   const near = fade(p, 1.47, 2.26) * (1 - fade(p, 3.15, 4.94));
   const reveal = fade(p, 4.65, 6.38);
   const run = fade(p, 6.23, contact);
-  const lift = fade(p, contact - 0.11, 8.5);
-  const pull = fade(p, 8.13, 8.98);
+  const lift = fade(p, contact, 8.46);
+  const pull = fade(p, 8.05, 8.86);
   const angle = -0.16 - 2.55 * fade(p, 0.57, 2.27) - 0.85 * fade(p, 2.22, 3.85) - 2.37 * fade(p, 3.58, 6.21);
   const radius = 2.17 + 0.9 * phone - 0.21 * near + reveal * (3.4 + phone * 0.7);
   const height = root.y + 0.6 + 0.09 * near + phone * 0.08;
@@ -82,19 +82,32 @@ export function lensAt(p, aspect, root, ball, position, aim) {
   if (follow > 0) {
     // Hold both the run-up and the wall in frame. Fly over the grass
     // with the ball, landing just outside the far corner of the net.
-    const bridge = fade(p, 7.79, 8.4);
-    const chaseX = ball.x - 1.08 + 2.73 * bridge;
-    const chaseZ = Math.max(-16.12, ball.z + mix(4.08, 3.37, bridge) + phone * 0.97);
-    const cx = mix(-2.98 + 1.65 * run, chaseX, lift);
-    const cy = mix(1.96 - 0.69 * run, ball.y + 0.34 + 0.85 * bridge, lift);
-    const cz = mix(7.49 - 3.38 * run + phone * 1.26, chaseZ, lift);
+    // Steer between the wall and the runners. Decouple from the ball before
+    // impact so the keeper and net stay in view as the ball rebounds.
+    const travel = clip((p - contact) / (impact - contact));
+    const chase = fade(p, contact - 0.04, 8.47);
+    const angle = fade(p, 8.04, 8.86);
+    const cx = mix(-2.98 + 1.65 * run, 1.06 + 0.42 * angle, chase);
+    const cy = mix(1.96 - 0.69 * run, 2.29 + 0.33 * Math.sin(Math.PI * travel) - 0.36 * angle, lift);
+    const drive = travel * travel * (2.55 - 1.55 * travel);
+    const cz = mix(7.49 - 3.38 * run, -14.21 - 1.15 * pull, drive) + phone * 1.18;
     position.x = mix(position.x, cx, follow);
     position.y = mix(position.y, cy, follow);
     position.z = mix(position.z, cz, follow);
-    aim.x = mix(aim.x, mix(-0.36 + 0.34 * run, ball.x - 0.29 * bridge, lift), follow);
-    aim.y = mix(aim.y, mix(1.01 - 0.19 * run, ball.y - 0.055, lift), follow);
-    aim.z = mix(aim.z, mix(-2.3 + 1.35 * run, ball.z - 1.26 * (1 - bridge), lift), follow);
-    lens = mix(lens, 34 + phone * 31 + 1.3 * run + 7 * lift - 10 * pull, follow);
+    const focus = fade(p, contact - 0.05, 8.08);
+    const settle = fade(p, 8.16, 8.56);
+    aim.x = mix(
+      aim.x,
+      mix(-0.36 + 0.37 * run, mix(ball.x - 0.27, 2.36 + 0.16 * angle, settle), focus),
+      follow,
+    );
+    aim.y = mix(
+      aim.y,
+      mix(1.01 - 0.19 * run, mix(ball.y - 0.08, 1.42 + 0.24 * angle, settle), focus),
+      follow,
+    );
+    aim.z = mix(aim.z, mix(-2.3 + 1.35 * run, mix(ball.z - 1.45, -19.63, settle), focus), follow);
+    lens = mix(lens, 34 + phone * 31 + 1.3 * run + 10 * lift - 10 * pull, follow);
     offsetX *= 1 - follow;
     offsetY *= 1 - follow;
   }

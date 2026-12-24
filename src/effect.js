@@ -1,4 +1,4 @@
-import { clip, smooth, fade } from './sequence.js?v=19';
+import { clip, smooth, fade } from './sequence.js?v=20';
 function surface(canvas) {
   const ctx = canvas.getContext('2d');
   let w, h;
@@ -60,6 +60,40 @@ export function explosion(canvas) {
     ctx.globalAlpha = spike * 0.83;
     ctx.fillStyle = '#fffbd9';
     ctx.fillRect(-w * 0.46, -1.3, w * 0.92, 2.6);
+    // A travelling pulse deforms the mesh around the ball, stretching
+    // the net into light as the product screens separate.
+    if (t < 0.69) {
+      const pulse = 1 - (1 - t / 0.69) ** 2,
+        cell = Math.min(w, h) * (0.049 + 0.115 * pulse);
+      ctx.save();
+      ctx.rotate(-0.05 - 0.12 * pulse);
+      ctx.globalAlpha = fade(t, 0, 0.085) * (1 - fade(t, 0.19, 0.63)) * 0.76;
+      const mesh = ctx.createRadialGradient(0, 0, 0, 0, 0, cell * 5.7);
+      mesh.addColorStop(0, '#ffffefb8');
+      mesh.addColorStop(0.48, '#ffdc91cb');
+      mesh.addColorStop(1, '#dfb36c00');
+      ctx.strokeStyle = mesh;
+      ctx.lineWidth = 0.9 + pulse * 0.6;
+      ctx.beginPath();
+      for (let i = -5; i <= 5; i++) {
+        for (let axis = 0; axis < 2; axis++) {
+          for (let j = -24; j <= 24; j++) {
+            const x = i + 0.27,
+              y = j * 0.25 + 0.1;
+            const d = Math.hypot(x, y);
+            const magnify = 1 + 0.49 * Math.exp(-((d - 4 * pulse) ** 2) / 3.2);
+            const a = cell * x * magnify,
+              b = cell * y * magnify;
+            const X = axis ? a : b,
+              Y = axis ? b : a;
+            if (j === -24) ctx.moveTo(X, Y);
+            else ctx.lineTo(X, Y);
+          }
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     for (const [theta, k, length, phase] of parts) {
       const a = clip((t - 0.105 * phase) * 1.18),
         u = 1 - (1 - a) ** 3;

@@ -1,23 +1,23 @@
 # LEEZY 10 · 李泽昊
 
-[个人主场](https://lzehao63-svg.github.io/) · [球员特写](https://lzehao63-svg.github.io/#face) · [带球射门](https://lzehao63-svg.github.io/?v=19#walk) · [主罚任意球](https://lzehao63-svg.github.io/#film) · [项目高光](https://lzehao63-svg.github.io/#projects)
+[个人主场](https://lzehao63-svg.github.io/) · [球员特写](https://lzehao63-svg.github.io/#face) · [带球射门](https://lzehao63-svg.github.io/?v=20#walk) · [主罚任意球](https://lzehao63-svg.github.io/#film) · [项目高光](https://lzehao63-svg.github.io/#projects)
 
 ![LEEZY 10 主场](assets/cover.webp)
 
-首页是一段由原生滚动驱动的个人履历。滚轮、触控板、手机上下滑动、方向键与翻页键都能浏览全程，不需要点击。停止滚动，镜头和文字会停在当前位置。反向滚动可以回看同一脚射门。
+首页是一段由原生滚动驱动的个人履历。滚轮、触控板、手机上下滑动、方向键与翻页键都能浏览全程，不需要点击。滑到[准备射门](https://lzehao63-svg.github.io/?v=20#shot)就可以松手。助跑、触球、扑救、破门与作品展开会自动连播约六秒。上滑回转会记录再向下滑，可以重播。
 
 1. 从背号转到[球星卡](https://lzehao63-svg.github.io/#profile)和[能力雷达](https://lzehao63-svg.github.io/#skills)。
 2. [转会记录](https://lzehao63-svg.github.io/#career)按入职顺序展示北京笔尖未来、三六零、至优进化。
-3. 球员观察球门、助跑、起脚。镜头跟随足球，[入网](https://lzehao63-svg.github.io/#goal)后从落点展开四件作品。
+3. 追球镜头在门前减速。球网的波纹和四件作品从撞网点散开，随后停在纳米 AI。期间继续向下滑也会从第一件作品开始浏览。
 4. [作品集](https://lzehao63-svg.github.io/#projects)依次展示纳米 AI、设备健康平台、机械 CAD 和笔墨写作。产品画面是按工作流程绘制的界面示意，未公开客户原图或生产数据。
 
-英文入口为 [English](https://lzehao63-svg.github.io/?lang=en)。开启系统的减少动态效果时，主线改用静态机位，不播放雨丝、卡面倾斜与粒子爆发。无 WebGL 时也能通过预渲染镜头看完整段经历。
+英文入口为 [English](https://lzehao63-svg.github.io/?lang=en)。开启系统的减少动态效果时，主线改用静态机位，关闭自动播放、雨丝、卡面倾斜与粒子爆发。默认使用 Three.js 实时演算。缺少图形加速或直接从射门进入且模型尚未就绪时，使用同场景预先渲染的横屏或竖屏无声片段。比分、球网光效和作品仍由页面实时生成。
 
 ## 独立球场
 
 旧的 `#film`、`#face`、`#walk` 分享地址继续有效。它们直接进入 `play.html`，与滚动主页分开。
 
-在[自由带球](https://lzehao63-svg.github.io/?v=19#walk)里挑战门将。轻带时等球靠近再切方向，冲刺时留出追球距离。每次触球只改变速度，急停后球还会继续滚。连续攻同一侧，门将会逐渐偏向那边。
+在[自由带球](https://lzehao63-svg.github.io/?v=20#walk)里挑战门将。轻带时等球靠近再切方向，冲刺时留出追球距离。每次触球只改变速度，急停后球还会继续滚。连续攻同一侧，门将会逐渐偏向那边。
 
 | 动作 | 键盘 | 手机 |
 | --- | --- | --- |
@@ -29,7 +29,7 @@
 
 自由带球需要 WebGL 2。蓄力条两条白线之间适合瞄准远角，蓄满容易踢高。可以追上丢掉的球重新控球，或按 R 回到禁区前。
 
-在[球员特写](https://lzehao63-svg.github.io/?v=19#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 时会显示预渲染视角。开启系统的减少动态效果时，跳过射门前的特写并关闭头发惯性。
+在[球员特写](https://lzehao63-svg.github.io/?v=20#face)里，拖动或按左右方向键查看侧脸，按 Home 回到正面。特写默认不戴眼镜，可以自由摘戴。比赛镜头会自动摘下。关闭 WebGL 时会显示预渲染视角。开启系统的减少动态效果时，跳过射门前的特写并关闭头发惯性。
 
 ## 本地预览
 
@@ -39,7 +39,8 @@
 
 | 模块 | 作用 |
 | --- | --- |
-| `src/story.js`、`src/sequence.js` | 原生滚动、镜头轨道、射门时间、球网落点与章节切换 |
+| `src/story.js`、`src/sequence.js` | 原生滚动、镜头轨道、球网落点与章节切换 |
+| `src/take.js`、`src/replay.js` | 射门时间曲线、跨越检测与无硬件加速时的播放同步 |
 | `src/programme.js`、`src/badge.js`、`src/studio.js`、`src/effect.js` | 中英文履历、球星卡、可逆作品演示与进球转场 |
 | `src/main.js` | 交互状态、转播图形、射门、回放和页面导航 |
 | `src/training.js`、`src/stride.js`、`src/stride-data.js` | 按键与摇杆、加减速、步态过渡及脚部接地 |

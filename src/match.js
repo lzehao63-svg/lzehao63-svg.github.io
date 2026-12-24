@@ -1,4 +1,4 @@
-import { lensAt } from './sequence.js?v=19';
+import { lensAt } from './sequence.js?v=20';
 import { applyScissors } from './scissors.js?v=18';
 import { applyFinish } from './finish.js?v=18';
 import { applyStride } from './stride.js?v=18';
@@ -312,15 +312,18 @@ function blurredBackground(renderer, scene, player, ball) {
   const material = new T.ShaderMaterial({
     uniforms: {
       background: { value: target.texture },
+      defocus: { value: 1 },
       stepUV: { value: new T.Vector2() },
       film: { value: new T.Vector2() },
       orient: { value: new T.Matrix3() },
     },
     depthTest: false,
     depthWrite: false,
+    transparent: true,
     vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: `
         uniform sampler2D background;
+        uniform float defocus;
         uniform vec2 stepUV,film;
         uniform mat3 orient;
         varying vec2 v;
@@ -370,12 +373,12 @@ function blurredBackground(renderer, scene, player, ball) {
           float mist=exp(-dot(uv-vec2(-.36,.56),uv-vec2(-.36,.56))*5.4);
           float spill=exp(-dot(uv-vec2(.61,.42),uv-vec2(.61,.42))*4.8);
           bg+=mist*vec3(.072,.048,.032)+spill*vec3(.025,.045,.072);
-          gl_FragColor=vec4(bg+vec3(.001,.002,.004),1.);
+          gl_FragColor=vec4(bg+vec3(.001,.002,.004),defocus);
           #include <colorspace_fragment>
         }`,
   });
   copy.add(new T.Mesh(new T.PlaneGeometry(2, 2), material));
-  return (camera, aspect, close) => {
+  return (camera, aspect, close, focus) => {
     if (!close) {
       renderer.render(scene, camera);
       return;
@@ -396,6 +399,14 @@ function blurredBackground(renderer, scene, player, ball) {
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
+    // Pull focus as the camera clears the shoulder. Blend two passes
+    // at the same camera pose so the stands stay registered in both.
+    material.uniforms.defocus.value = 1 - focus;
+    if (focus > 0) {
+      ball.visible = true;
+      renderer.render(scene, camera);
+      renderer.autoClear = false;
+    }
     for (const part of scene.children)
       if (part.visible && !part.isLight) {
         hidden.push(part);
@@ -475,6 +486,7 @@ export async function initMatch(container) {
     render = blurredBackground(renderer, stage, player, ball);
   const el = renderer.domElement;
   container.replaceChildren(el);
+  let software = false;
   let W = 0,
     H = 0;
   function resize() {
@@ -484,6 +496,7 @@ export async function initMatch(container) {
     const gl = renderer.getContext(),
       info = gl.getExtension('WEBGL_debug_renderer_info');
     const cpu = info && /SwiftShader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    software = !!cpu;
     renderer.setPixelRatio(
       Math.min(devicePixelRatio || 1, mobile ? 1.85 : 1.55, Math.sqrt((cpu ? 920000 : 2660000) / (W * H))),
     );
@@ -821,21 +834,39 @@ export async function initMatch(container) {
       cam.setViewOffset(W, H, W * shot.offsetX, H * shot.offsetY, W, H);
     } else if (cam.view?.enabled) cam.clearViewOffset();
     // A bank of cool stadium lamps, a warmer key and an edge light from the tunnel.
-    const portrait = view === 'face' || detail;
+    const portrait =
+      story === null
+        ? Number(view === 'face' || detail)
+        : smooth((story - 1.41) / 0.79) * (1 - smooth((story - 3.79) / 0.85));
+    const focus = story === null ? 0 : smooth((story - 4.28) / 0.62);
     if (close) {
-      ambient.intensity = portrait ? 0.72 : 1.29;
+      ambient.intensity = T.MathUtils.lerp(1.29, 0.72, portrait);
       ambient.color.setHex(0xc9ddff);
       ambient.groundColor.setHex(0x8a7166);
-      key.position.set(4.0, 5.8, portrait ? -3.6 : 4.0);
+      key.position.set(4.0, 5.8, T.MathUtils.lerp(4.0, -3.6, portrait));
       key.color.setHex(0xffead7);
-      key.intensity = portrait ? 2.35 : 2.58;
-      rim.position.set(-4.3, 2.65, portrait ? 0.42 : -4.7);
+      key.intensity = T.MathUtils.lerp(2.58, 2.35, portrait);
+      rim.position.set(-4.3, 2.65, T.MathUtils.lerp(-4.7, 0.42, portrait));
       rim.color.setHex(0x97c7ff);
-      rim.intensity = portrait ? 3.63 : 4.52;
-      edge.position.set(2.2, 3.1, portrait ? 4.8 : -3.7);
+      rim.intensity = T.MathUtils.lerp(4.52, 3.63, portrait);
+      edge.position.set(2.2, 3.1, T.MathUtils.lerp(-3.7, 4.8, portrait));
       edge.color.setHex(0xffddaa);
-      edge.intensity = portrait ? 4.48 : 3.92;
-    } else {
+      edge.intensity = T.MathUtils.lerp(3.92, 4.48, portrait);
+    }
+    if (close && focus > 0) {
+      ambient.intensity = T.MathUtils.lerp(ambient.intensity, 1.27, focus);
+      rim.intensity = T.MathUtils.lerp(rim.intensity, 3.15, focus);
+      key.intensity = T.MathUtils.lerp(key.intensity, 2.32, focus);
+      edge.intensity = T.MathUtils.lerp(edge.intensity, 2.66, focus);
+      ambient.color.lerp(new T.Color(0xe1f1ff), focus);
+      ambient.groundColor.lerp(new T.Color(0x827363), focus);
+      key.color.lerp(new T.Color(0xffe3c5), focus);
+      rim.color.lerp(new T.Color(0xddefff), focus);
+      edge.color.lerp(new T.Color(0xffeedb), focus);
+      key.position.lerp(V(5, 6, 1), focus);
+      rim.position.lerp(V(-2, 3, -4), focus);
+      edge.position.lerp(V(-5, 2, 3), focus);
+    } else if (!close) {
       ambient.color.setHex(0xe1f1ff);
       ambient.groundColor.setHex(0x827363);
       ambient.intensity = 1.27;
@@ -849,7 +880,7 @@ export async function initMatch(container) {
       rim.position.set(-2, 3, -4);
       edge.position.set(-5, 2, 3);
     }
-    crowd(t, wall, target, close || (training && !duel), duel);
+    crowd(t, wall, target, (close && !focus) || (training && !duel), duel);
     ball.visible = contact.visible = !training || (!!duel && !detail);
     if (duel) field.update(wall, duel.net, duel.netX, duel.netY);
     else field.update(wall, pulse, x, y);
@@ -869,7 +900,7 @@ export async function initMatch(container) {
         .copy(ball.position)
         .addScaledVector(V().subVectors(cam.position, ball.position).normalize(), 0.116);
     }
-    render(cam, cam.aspect, close);
+    render(cam, cam.aspect, close, focus);
     if (story !== null) {
       const screen = ball.position.clone().project(cam);
       return [(1 + screen.x) * 0.5, (1 - screen.y) * 0.5];
@@ -889,5 +920,5 @@ export async function initMatch(container) {
       });
     }
   }
-  return { canvas: el, frame, resize };
+  return { canvas: el, frame, resize, software };
 }

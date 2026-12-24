@@ -1,7 +1,9 @@
+import { trigger, playhead, duration, start, landed } from './take.js?v=20';
+import { replay } from './replay.js?v=20';
 import { build, labels } from './programme.js?v=19';
 import { tiltBadge } from './badge.js?v=19';
 import { scrubArt } from './studio.js?v=19';
-import { explosion, rain } from './effect.js?v=19';
+import { explosion, rain } from './effect.js?v=20';
 import {
   end,
   anchors,
@@ -14,7 +16,7 @@ import {
   fraction,
   mix,
   windowed,
-} from './sequence.js?v=19';
+} from './sequence.js?v=20';
 
 const $ = (s) => document.querySelector(s);
 const all = (s) => Array.from(document.querySelectorAll(s));
@@ -44,7 +46,7 @@ let target = 0,
   lastDrop = -100,
   failed = false,
   thumbnail = '',
-  splash = [0.55, 0.495];
+  splash = [0.53, 0.44];
 function show(el, v) {
   const value = Math.round(clip(v) * 1000) / 1000;
   el.style.visibility = value ? 'visible' : 'hidden';
@@ -73,13 +75,18 @@ function backdrop(t) {
 }
 function updateCG(t, stage) {
   if (t < 0.21 || t > 9.55) return;
+  if (film.active) {
+    splash = film.hit();
+    if (!world && t <= start) backdrop(start);
+    return;
+  }
   if (!world || reduce.matches) {
     backdrop(t);
     return;
   }
-  if (Math.abs(rendered - t) < 0.00002 || (rendered >= 8.69 && t >= 8.69)) return;
+  if (Math.abs(rendered - t) < 0.00002 || (rendered >= 8.99 && t >= 8.99)) return;
   try {
-    const moment = Math.min(8.69, t);
+    const moment = Math.min(8.99, t);
     const hit = world.frame(
       moment === t ? stage.kick : beat(moment).kick,
       moment * 2,
@@ -93,8 +100,7 @@ function updateCG(t, stage) {
       null,
       moment,
     );
-    if (hit && t >= 8.46 && t <= 8.7) splash = hit;
-    else if (t > 8.7) splash = [innerWidth > innerHeight ? 0.56 : 0.594, 0.495];
+    if (hit && t <= impact + 0.006 && t >= impact - 0.11) splash = hit;
     rendered = t;
     $('#world').classList.add('live');
   } catch (err) {
@@ -104,14 +110,14 @@ function updateCG(t, stage) {
 }
 function projectReel(t) {
   const minimal = reduce.matches;
-  const entering = fade(t, 8.87, 9.27);
-  if (show($('#fan'), !minimal && t >= 8.91 && t < 9.63 ? 1 : 0)) {
+  const entering = fade(t, 8.73, 9.22);
+  if (show($('#fan'), !minimal && t >= impact && t < 9.63 ? 1 : 0)) {
     const portrait = innerWidth <= innerHeight;
     const path = portrait
       ? [
-          [0.325, 0.202, -10],
-          [0.678, 0.35, 10],
-          [0.341, 0.794, -9],
+          [0.317, 0.167, -9],
+          [0.681, 0.353, 9],
+          [0.321, 0.808, -9],
         ]
       : [
           [0.24, 0.265, -12],
@@ -120,11 +126,12 @@ function projectReel(t) {
         ];
     frames.forEach((f, i) => {
       const [x, y, angle] = path[i];
-      const q = fade(t, 8.91 + 0.029 * i, 9.205 + 0.033 * i);
+      const launch = fraction(t, impact + 0.062 + 0.036 * i, 9.21 + 0.032 * i);
+      const q = 1 - (1 - launch) ** 2.23;
       const leave = fade(t, 9.286 + 0.037 * i, 9.557 + 0.035 * i);
       const mx = mix(splash[0], x, q) + (x - 0.5) * leave * 2.3;
       const my = mix(splash[1], y, q) + (y - 0.5) * leave * 2.3;
-      f.style.transform = `translate3d(${mx * 100}vw,${my * 100}dvh,0) translate(-50%,-50%) rotate(${angle * (2 - q + leave)}deg) scale(${q * (1 + 0.28 * leave)})`;
+      f.style.transform = `translate3d(${mx * 100}vw,${my * 100}dvh,0) translate(-50%,-50%) perspective(1100px) rotateY(${angle * (1 - q) * 6}deg) rotateZ(${angle * (2 - q + leave)}deg) scale(${q * (1 + 0.28 * leave)})`;
       f.style.opacity = clip(q * 3) * (1 - leave);
     });
   }
@@ -137,7 +144,7 @@ function projectReel(t) {
     // only one layer of readable text at each pixel, also on reverse scroll.
     const first = i === 0,
       last = i === projects.length - 1;
-    const enterAlpha = first ? fade(v, -0.35, -0.13) : minimal ? Number(v >= 0) : Number(arrive > 0);
+    const enterAlpha = first ? fade(t, 8.69, 8.85) : minimal ? Number(v >= 0) : Number(arrive > 0);
     const leaveAlpha = minimal ? Number(v >= 1) : last ? exit : Number(exit >= 1);
     if (!show(article, enterAlpha * (1 - leaveAlpha))) continue;
     const top = first ? -15 : 115 - 130 * arrive;
@@ -155,8 +162,8 @@ function projectReel(t) {
         // Scale the first product out of the actual point at which the shot hits the net.
         // Layout boxes remain stable through the transform.
         const line = panel.offsetParent;
-        const fan = fade(t, 8.97, 9.256),
-          settle = fade(t, 9.3, 9.57);
+        const fan = 1 - (1 - fraction(t, 8.69, 9.256)) ** 2.08,
+          settle = fade(t, 9.25, 9.57);
         const centerX = mix(splash[0], innerWidth <= innerHeight ? 0.61 : 0.654, fan);
         const centerY = mix(splash[1], innerWidth <= innerHeight ? 0.565 : 0.67, fan);
         const dx = innerWidth * centerX - line.offsetLeft - panel.offsetLeft - panel.offsetWidth * 0.5;
@@ -189,7 +196,7 @@ function scrub(t) {
   show($('#identity'), 1 - windowed(t, 5.92, 6.04, 9.47, 9.63));
   show($('#segment'), 1 - windowed(t, 8.62, 8.98, 9.45, 9.64));
   show($('#foot'), 1 - windowed(t, 6.04, 6.28, 9.46, 9.65));
-  show($('#cue'), (1 - fade(t, 13.64, 14.18)) * (1 - windowed(t, 7.05, 7.4, 9.48, 9.63)));
+  show($('#cue'), (1 - fade(t, 13.64, 14.18)) * (1 - windowed(t, 5.87, 6.12, 9.55, 9.72)));
   const a = fade(t, 0.06, 0.84);
   show($('#poster'), 1 - a);
   enter($('#intro'), 1 - fade(t, 0.02, 0.61), -a * 82);
@@ -205,7 +212,7 @@ function scrub(t) {
     stops.forEach((item, i) => {
       const active = windowed(t, 3.05 + i - 0.15, 3.05 + i + 0.15, 4.05 + i - 0.15, 4.05 + i + 0.15);
       item.style.opacity = 0.53 + 0.47 * active;
-      item.querySelector('i').style.background = active > 0.48 ? 'var(--gold)' : '#15191d';
+      item.querySelector('i').style.background = `color-mix(in srgb, var(--gold) ${active * 100}%, #15191d)`;
       const detail = item.querySelector('.detail');
       detail.style.gridTemplateRows = active + 'fr';
       detail.style.marginTop = 0.45 * active + 'em';
@@ -218,33 +225,82 @@ function scrub(t) {
   show($('#caption'), windowed(t, 6.14, 6.34, 6.77, 7.09));
   if (show($('#blast'), !quiet && t >= impact && t < 9.48 ? 1 : 0))
     burst(fraction(t, impact, 9.48), ...splash);
-  if (show($('#goal'), windowed(t, 8.58, 8.76, 8.91, 9.095)) && !quiet) {
-    const g = fade(t, 8.53, 8.85),
-      leave = fade(t, 8.95, 9.33);
-    $('#goal h2').style.transform = `skewX(-7deg) scale(${0.2 + 0.8 * g + leave * 1.42})`;
+  if (show($('#goal'), windowed(t, 8.55, 8.64, 8.805, 8.976)) && !quiet) {
+    const g = fade(t, 8.54, 8.72),
+      leave = fade(t, 8.8, 9.02);
+    $('#goal h2').style.transform =
+      `translate3d(${-Math.min(31, innerWidth * 0.032) * (1 - g) + leave * 19}px,0,0) skewX(-7deg) scale(${0.78 + 0.22 * g})`;
   }
   projectReel(t);
 }
 function request() {
   if (!frame && !document.hidden) frame = requestAnimationFrame(update);
 }
-let dirty = true;
+const gate = trigger();
+const film = replay($('#kick'));
+let dirty = true,
+  take = null;
+const range = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+const state = (value) => ($('#reel').dataset.take = value);
+function goTo(point) {
+  gate.reset(point);
+  p = target = point;
+  window.scrollTo({ top: (point / end) * range(), behavior: 'instant' });
+}
+function begin() {
+  take = {
+    age: 0,
+    from: p,
+    approach: Math.min(0.42, Math.abs(start - p) * 0.48),
+    elapsed: 0,
+    rolling: false,
+  };
+  if (!world || world.software) film.prepare();
+  state('playing');
+  request();
+}
+function stop(stateName) {
+  take = null;
+  film.stop();
+  state(stateName);
+}
+function advance(dt) {
+  take.age += dt;
+  if (take.age < take.approach) {
+    const u = take.age / take.approach;
+    return mix(take.from, start, 1 - (1 - u) ** 3);
+  }
+  if (!take.rolling) {
+    take.rolling = true;
+    if (!world || world.software) film.start();
+    return start;
+  }
+  take.elapsed = film.time(take.elapsed, dt);
+  if (take.elapsed < duration) return playhead(take.elapsed);
+  // Discard all momentum that arrived during the take, including an entire
+  // extra fling. Resume native scroll on the first work, exactly once.
+  stop('landed');
+  goTo(landed);
+  return landed;
+}
 function update(now) {
   frame = 0;
-  const dt = prev ? now - prev : 16;
+  const dt = prev ? Math.min(90, Math.max(now - prev, 0)) : 16;
   prev = now;
   const gap = target - p;
-  if (dirty || gap !== 0) {
-    p = reduce.matches || dt > 125 || Math.abs(gap) < 0.002 ? target : p + gap * (1 - Math.exp(-dt / 61));
-    scrub(p);
+  if (take || dirty || gap !== 0) {
+    if (take) p = advance(dt / 1000);
+    else p = reduce.matches || Math.abs(gap) < 0.002 ? target : p + gap * (1 - Math.exp(-dt / 82));
     dirty = false;
+    scrub(p);
   }
   const wet = p < 0.83 && !reduce.matches;
   if (wet && now - lastDrop > 30) {
     drizzle(now);
     lastDrop = now;
   }
-  if (wet || p !== target) request();
+  if (take || wet || p !== target) request();
+  else prev = 0;
 }
 function refresh() {
   rendered = -100;
@@ -252,18 +308,22 @@ function refresh() {
   request();
 }
 function fail(err) {
-  console.warn('Using local stills for the stadium.', err.message);
+  console.warn('Using stills and the rendered kick for the stadium.', err.message);
   world = null;
   failed = true;
+  if (!reduce.matches) film.prepare();
   $('#world').classList.remove('live');
   refresh();
 }
 function boot() {
   if (world || failed || reduce.matches) return;
-  import('./match.js?v=19')
+  import('./match.js?v=20')
     .then(async (mod) => {
       world = await mod.initMatch($('#world'));
+      if (world.software && !reduce.matches) film.prepare();
       world.canvas.addEventListener('webglcontextlost', () => fail(Error('WebGL context lost')));
+      // Compile the close-up under the cover, before the first swipe.
+      if (!take && p < 0.21 && !reduce.matches) updateCG(0.21, beat(0.21));
       refresh();
     })
     .catch(fail);
@@ -271,20 +331,26 @@ function boot() {
 function locate() {
   const marker = location.hash.slice(1);
   if (!Object.hasOwn(anchors, marker)) return;
-  const point = anchors[marker];
-  window.scrollTo({
-    top: (point / end) * (document.documentElement.scrollHeight - innerHeight),
-    behavior: 'instant',
-  });
-  p = target = point;
+  stop('idle');
+  const autoplay = marker === 'shot' && !reduce.matches;
+  goTo(autoplay ? start : anchors[marker]);
+  if (autoplay) begin();
   refresh();
 }
 function onProgress(q) {
   target = clip(q) * end;
+  if (take) {
+    if (target < start - 0.32) {
+      stop('idle');
+      gate.reset(target);
+    }
+  } else if (reduce.matches) gate.reset(target);
+  else if (gate.cross(target)) begin();
+  else if (target < start - 0.32) state('idle');
   request();
 }
 function read() {
-  onProgress(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
+  onProgress(scrollY / range());
 }
 function sync() {
   if (window.Motion?.scroll) window.Motion.scroll(onProgress);
@@ -292,13 +358,21 @@ function sync() {
   read();
 }
 history.scrollRestoration = 'manual';
+state('idle');
 window.addEventListener('hashchange', locate);
 window.addEventListener('resize', () => {
+  if ((world?.software || failed) && !reduce.matches) film.prepare();
   read();
   refresh();
 });
-document.addEventListener('visibilitychange', refresh);
+document.addEventListener('visibilitychange', () => {
+  prev = 0;
+  film.visibility();
+  refresh();
+});
 reduce.addEventListener('change', () => {
+  stop('idle');
+  gate.reset(target);
   $('#world').classList.toggle('live', !!world && !reduce.matches);
   boot();
   refresh();
