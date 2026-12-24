@@ -1,10 +1,12 @@
 // The units here are stops on one continuous scroll track. They are independent
 // of frame rate, and work just as well when the reader scrubs backwards.
-export const end = 14.28;
+
 export const contact = 7.62,
   impact = 8.54,
   works = 9.33,
-  stride = 1.04;
+  stride = 3.6;
+export const finishAt = works + 4 * stride,
+  end = finishAt + 0.92;
 export const anchors = {
   home: 0,
   profile: 1.13,
@@ -14,6 +16,10 @@ export const anchors = {
   shot: 7.22,
   goal: 8.71,
   projects: works + 0.45,
+  nami: works + 1.3,
+  mill: works + stride + 1.3,
+  cad: works + stride * 2 + 1.3,
+  bimo: works + stride * 3 + 1.3,
   finish: end,
 };
 export const clip = (x) => Math.max(0, Math.min(1, x));
@@ -45,7 +51,7 @@ export function beat(p) {
             : p < 8.14
               ? 'chase'
               : 'net';
-  const mark = p < 0.55 ? 0 : p < 1.81 ? 1 : p < 3.04 ? 2 : p < 6.1 ? 3 : p < 9.22 ? 4 : p < 13.5 ? 5 : 6;
+  const mark = p < 0.55 ? 0 : p < 1.81 ? 1 : p < 3.04 ? 2 : p < 6.1 ? 3 : p < 9.22 ? 4 : p < finishAt ? 5 : 6;
   const job = Math.min(2, Math.max(0, Math.floor(p - 3.05)));
   return {
     kick,

@@ -1,14 +1,14 @@
+import { gallery } from './gallery.js?v=22';
 import { trigger, playhead, duration, start, landed } from './take.js?v=20';
 import { replay } from './replay.js?v=20';
-import { build, labels } from './programme.js?v=19';
+import { build, labels } from './programme.js?v=22';
 import { tiltBadge } from './badge.js?v=19';
-import { scrubArt } from './studio.js?v=19';
+import { scrubArt } from './studio.js?v=22';
 import { explosion, rain } from './effect.js?v=20';
 import {
   end,
   anchors,
-  works,
-  stride,
+  finishAt,
   impact,
   beat,
   fade,
@@ -16,7 +16,7 @@ import {
   fraction,
   mix,
   windowed,
-} from './sequence.js?v=20';
+} from './sequence.js?v=22';
 
 const $ = (s) => document.querySelector(s);
 const all = (s) => Array.from(document.querySelectorAll(s));
@@ -35,7 +35,7 @@ frames.forEach((frame) => scrubArt(frame.querySelector('.artwork'), 0.68));
 const bar = all('#meter i');
 const burst = explosion($('#blast'));
 const drizzle = rain($('#drops'));
-const chapter = [0, 0.55, 1.81, 3.04, 6.1, 9.22, 13.5, end];
+const chapter = [0, 0.55, 1.81, 3.04, 6.1, 9.22, finishAt, end];
 const stills = ['back', 'face-bare', 'face-bare-right', 'behind', 'run', 'boot', 'chase', 'net'];
 let target = 0,
   p = 0,
@@ -109,6 +109,7 @@ function updateCG(t, stage) {
     backdrop(t);
   }
 }
+const present = gallery(projects, lang, show);
 function projectReel(t) {
   const minimal = reduce.matches;
   const entering = fade(t, 8.73, 9.22);
@@ -137,49 +138,7 @@ function projectReel(t) {
     });
   }
   show($('#night'), entering);
-  for (const [i, article] of projects.entries()) {
-    const v = (t - works) / stride - i;
-    const arrive = fade(v, i ? -0.14 : -0.36, i ? 0.14 : 0.235);
-    const exit = fade(v, 0.86, 1.14);
-    // Match both edges of a broadcast wipe. At any scroll position there is
-    // only one layer of readable text at each pixel, also on reverse scroll.
-    const first = i === 0,
-      last = i === projects.length - 1;
-    const enterAlpha = first ? fade(t, 8.69, 8.85) : minimal ? Number(v >= 0) : Number(arrive > 0);
-    const leaveAlpha = minimal ? Number(v >= 1) : last ? exit : Number(exit >= 1);
-    if (!show(article, enterAlpha * (1 - leaveAlpha))) continue;
-    const top = first ? -15 : 115 - 130 * arrive;
-    const bottom = last ? 115 : 115 - 130 * exit;
-    article.style.clipPath = minimal
-      ? 'none'
-      : `polygon(0 ${top + 10}%,100% ${top - 10}%,100% ${bottom - 10}%,0 ${bottom + 10}%)`;
-    const body = article.querySelector('.writing'),
-      panel = article.querySelector('.object');
-    const direction = 1 - arrive - exit;
-    if (!minimal) {
-      body.style.transform = `translate3d(0,${direction * 69}px,0)`;
-      body.style.opacity = i ? 1 : fade(v, 0.04, 0.21);
-      if (i === 0 && arrive < 1) {
-        // Scale the first product out of the actual point at which the shot hits the net.
-        // Layout boxes remain stable through the transform.
-        const line = panel.offsetParent;
-        const fan = 1 - (1 - fraction(t, 8.69, 9.256)) ** 2.08,
-          settle = fade(t, 9.25, 9.57);
-        const centerX = mix(splash[0], innerWidth <= innerHeight ? 0.61 : 0.654, fan);
-        const centerY = mix(splash[1], innerWidth <= innerHeight ? 0.565 : 0.67, fan);
-        const dx = innerWidth * centerX - line.offsetLeft - panel.offsetLeft - panel.offsetWidth * 0.5;
-        const dy = innerHeight * centerY - line.offsetTop - panel.offsetTop - panel.offsetHeight * 0.5;
-        panel.style.transform = `translate3d(${dx * (1 - settle)}px,${dy * (1 - settle)}px,0) perspective(1300px) rotateY(${-20 * (1 - fan)}deg) rotateZ(${-10 * (1 - settle)}deg) scale(${0.04 + 0.65 * fan + 0.31 * settle})`;
-      } else {
-        panel.style.transform = `perspective(1300px) translate3d(0,${direction * 95}px,0) rotateX(${direction * -19}deg) rotateY(${direction * 11}deg) scale(${1 - 0.15 * Math.abs(direction)})`;
-      }
-    } else {
-      body.style.transform = panel.style.transform = 'none';
-      body.style.opacity = 1;
-    }
-    scrubArt(panel.querySelector('.artwork'), minimal ? 0.68 : fraction(v, 0.07, 0.94));
-  }
-  show($('#finish'), minimal ? Number(t >= works + 4 * stride) : fade(t, 13.34, 13.76));
+  return present(t, minimal, splash);
 }
 function scrub(t) {
   const b = beat(t),
@@ -193,11 +152,15 @@ function scrub(t) {
       i < mark ? 1 : i > mark ? 0 : 0.12 + 0.88 * fraction(t, chapter[i], chapter[i + 1]),
     ),
   );
+  const chrome = projectReel(t);
   const isMatch = windowed(t, 6.04, 6.28, 8.66, 8.95);
-  show($('#identity'), 1 - windowed(t, 5.92, 6.04, 9.47, 9.63));
-  show($('#segment'), 1 - windowed(t, 8.62, 8.98, 9.45, 9.64));
-  show($('#foot'), 1 - windowed(t, 6.04, 6.28, 9.46, 9.65));
-  show($('#cue'), (1 - fade(t, 13.64, 14.18)) * (1 - windowed(t, 5.87, 6.12, 9.55, 9.72)));
+  show($('#identity'), chrome * (1 - windowed(t, 5.92, 6.04, 9.47, 9.63)));
+  show($('#segment'), chrome * (1 - windowed(t, 8.62, 8.98, 9.45, 9.64)));
+  show($('#foot'), chrome * (1 - windowed(t, 6.04, 6.28, 9.46, 9.65)));
+  show(
+    $('#cue'),
+    chrome * ((1 - fade(t, finishAt - 0.05, finishAt + 0.35)) * (1 - windowed(t, 5.87, 6.12, 9.55, 9.72))),
+  );
   const a = fade(t, 0.06, 0.84);
   show($('#poster'), 1 - a);
   enter($('#intro'), 1 - fade(t, 0.02, 0.61), -a * 82);
@@ -232,7 +195,6 @@ function scrub(t) {
     $('#goal h2').style.transform =
       `translate3d(${-Math.min(31, innerWidth * 0.032) * (1 - g) + leave * 19}px,0,0) skewX(-7deg) scale(${0.78 + 0.22 * g})`;
   }
-  projectReel(t);
 }
 function request() {
   if (!frame && !document.hidden) frame = requestAnimationFrame(update);
@@ -358,6 +320,7 @@ function sync() {
   else window.addEventListener('scroll', read, { passive: true });
   read();
 }
+$('#distance').style.setProperty('--span', end * 88 + 'svh');
 history.scrollRestoration = 'manual';
 state('idle');
 window.addEventListener('hashchange', locate);

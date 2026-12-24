@@ -82,7 +82,7 @@ function bearing(T, id) {
  <g data-balls>${many(14, (i) => circle(...point(0, 0, 80, (i * Math.PI) / 7), 15, ball))}</g></g>
  ${line('M285 146L344 104H389', '#e5a861', 2)}${circle(285, 146, 16, '#ec893a44', 'stroke="#efbd78" stroke-width="2"')}${circle(285, 146, 6, '#ffcf8b')}
  ${txt(409, 119, T('球磨机', 'BALL MILL'), 21, '#97b1b7', mono)}
- ${txt(407, 176, T('进料端轴承', 'Inlet bearing'), 36, '#e6f4ef', bold)}
+ ${txt(407, 176, T('出料端轴承', 'Outlet bearing'), 36, '#e6f4ef', bold)}
  ${line('M409 203H732', '#92b9c453')}
  ${circle(420, 241, 7, '#ffc175')}${txt(443, 249, T('局部冲击', 'Local impact'), 25, '#ffcb83')}
  ${txt(409, 293, T('振动波形回放', 'Vibration playback'), 21, '#97b1b7')}

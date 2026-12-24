@@ -50,7 +50,7 @@ p {
   padding: 0;
 }
 #distance {
-  height: calc(100dvh + 1257svh);
+  height: calc(100dvh + var(--span,2169svh));
   overflow-anchor: none;
 }
 #reel {
@@ -264,7 +264,6 @@ p {
 .bio,
 .history,
 .holder,
-.workline,
 #finish > div {
   position: relative;
 }
@@ -511,46 +510,6 @@ h1 span + span {
     transparent 7.62vw
   );
 }
-.project {
-  background: radial-gradient(
-    ellipse 63% 78% at 79% 51%,
-    color-mix(in srgb, var(--ink) 35%, transparent),
-    transparent
-  );
-}
-.workline {
-  display: grid;
-  grid-template-columns: 37% 58%;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  max-width: 1900px;
-  margin: 0 auto;
-}
-.writing h2 {
-  overflow-wrap: anywhere;
-}
-.writing h3 {
-  font-size: clamp(18px, min(1.7vw, 3.6svh), 37px);
-  font-weight: 550;
-  color: var(--gold);
-  margin-top: 0.5em;
-}
-.writing p {
-  font-size: clamp(15px, min(1.24vw, 2.52svh), 24px);
-  line-height: 1.84;
-  margin-top: 1em;
-  color: #e2e4e9;
-  text-wrap: pretty;
-}
-.writing p + p {
-  color: #b9c2cc;
-}
-.object {
-  filter: drop-shadow(0 20px 54px #0006);
-  justify-self: end;
-  width: min(100%, 107svh);
-}
 #finish h2 {
   display: flex;
   font-size: min(12.7vw, 20svh);
@@ -633,32 +592,6 @@ h1 span + span {
     font-size: clamp(13px, 1.93svh, 19px);
     line-height: 1.64;
   }
-  .workline {
-    display: flex;
-    flex-direction: column-reverse;
-    gap: 3.1svh;
-    align-items: flex-start;
-  }
-  .object {
-    width: min(100%, 59svh);
-    align-self: center;
-  }
-  .writing {
-    width: min(100%, 64svh);
-    align-self: center;
-  }
-  .writing h3 {
-    margin: 0.34em 0;
-    font-size: clamp(17px, 2.4svh, 28px);
-  }
-  .writing p {
-    font-size: clamp(14px, 1.95svh, 21px);
-    margin-top: 0.6em;
-    line-height: 1.68;
-  }
-  .writing h2 {
-    font-size: clamp(25px, 4.8svh, 48px) !important;
-  }
   #finish h2 {
     font-size: 17vw;
   }
@@ -733,8 +666,7 @@ h1 span + span {
   #radar {
     width: min(75vw, 37svh);
   }
-  .history .kicker,
-  .workline .kicker {
+  .history .kicker {
     display: none;
   }
   .history ol {
@@ -749,19 +681,9 @@ h1 span + span {
   .history li:last-child {
     padding-bottom: 0;
   }
-  .detail p,
-  .writing p {
+  .detail p {
     line-height: 1.55;
     font-size: 13px;
-  }
-  .writing h2 {
-    margin: 0.1em 0 !important;
-  }
-  .workline {
-    gap: 2svh;
-  }
-  .object {
-    width: min(94%, 52svh);
   }
 }
 @media (max-height: 540px) and (min-aspect-ratio: 1/1) {
@@ -785,8 +707,7 @@ h1 span + span {
     bottom: 9px;
     height: 25px;
   }
-  .history .kicker,
-  .workline .kicker {
+  .history .kicker {
     display: none;
   }
   .club h3 {
@@ -807,20 +728,9 @@ h1 span + span {
     margin-top: 0;
   }
   .detail p,
-  .writing p,
   .bio p {
     font-size: 12px;
     line-height: 1.42;
-  }
-  .writing p {
-    margin-top: 0.5em;
-  }
-  .writing h3 {
-    margin-top: 0;
-    font-size: 15px;
-  }
-  .workline {
-    grid-template-columns: 45% 50%;
   }
   #radar {
     width: 48svh;

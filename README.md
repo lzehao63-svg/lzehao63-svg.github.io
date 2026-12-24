@@ -9,7 +9,14 @@
 1. 从背号转到[球星卡](https://lzehao63-svg.github.io/#profile)和[能力雷达](https://lzehao63-svg.github.io/#skills)。
 2. [转会记录](https://lzehao63-svg.github.io/#career)按入职顺序展示北京笔尖未来、三六零、至优进化。
 3. 追球镜头在门前减速。球网的波纹和四件作品从撞网点散开，随后停在纳米 AI。期间继续向下滑也会从第一件作品开始浏览。
-4. [作品集](https://lzehao63-svg.github.io/#projects)依次展示纳米 AI、设备健康平台、机械 CAD 和笔墨写作。产品画面是按工作流程绘制的界面示意，未公开客户原图或生产数据。
+4. [作品集](https://lzehao63-svg.github.io/?v=22#projects)中的界面随滚动展开至全屏。前后滚动可查看操作和结果，最后一张配图展开为终场封面。演示采用重绘界面、示例波形和演示零件，不接入客户系统。
+
+| 作品 | 下滑时的变化 |
+| --- | --- |
+| [纳米 AI](https://lzehao63-svg.github.io/?v=22#nami) | 从脚本到四个分镜，时间线联动球场画面。音轨接到设备波形。 |
+| [设备健康平台](https://lzehao63-svg.github.io/?v=22#mill) | 对比整机振动趋势和局部冲击，定位到出料端轴承。外圈过渡为图纸。 |
+| [机械 CAD](https://lzehao63-svg.github.io/?v=22#cad) | 中心孔从 Ø40 变为 Ø56，俯视图和剖面同步变化，保留 H7 公差。 |
+| [笔墨写作](https://lzehao63-svg.github.io/?v=22#bimo) | 提纲逐段扩写为随笔，单独重写触球段落，保留其余文字。 |
 
 英文入口为 [English](https://lzehao63-svg.github.io/?lang=en)。开启系统的减少动态效果时，主线改用静态机位，关闭自动播放、雨丝、卡面倾斜与粒子爆发。默认使用 Three.js 实时演算。缺少图形加速或直接从射门进入且模型尚未就绪时，使用同场景预先渲染的横屏或竖屏无声片段。比分、球网光效和作品仍由页面实时生成。
 
@@ -41,7 +48,9 @@
 | --- | --- |
 | `src/story.js`、`src/sequence.js` | 原生滚动、镜头轨道、球网落点与章节切换 |
 | `src/take.js`、`src/replay.js` | 射门时间曲线、跨越检测与无硬件加速时的播放同步 |
-| `src/programme.js`、`src/badge.js`、`src/studio.js`、`src/effect.js` | 中英文履历、球星卡、可逆作品演示与进球转场 |
+| `src/programme.js`、`src/badge.js`、`src/studio.js`、`src/effect.js` | 中英文履历、球星卡、撞网预览与进球转场 |
+| `src/gallery.js`、`src/products.js`、`gallery.css` | 全屏作品、滚动时间轴、共享元素过渡与窄屏布局 |
+| `src/mill.js`、`src/drawing.js` | 球磨机轴承定位和法兰参数联动 |
 | `src/main.js` | 交互状态、转播图形、射门、回放和页面导航 |
 | `src/training.js`、`src/stride.js`、`src/stride-data.js` | 按键与摇杆、加减速、步态过渡及脚部接地 |
 | `src/attack.js` | 120 Hz 触球、滚动、空气阻力、门框与球网碰撞、扑救和回放采样 |

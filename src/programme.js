@@ -1,5 +1,6 @@
+import { screens } from './products.js?v=22';
 import { icon } from './icons.js?v=18';
-import { artwork } from './studio.js?v=19';
+import { artwork } from './studio.js?v=22';
 import { badge } from './badge.js?v=19';
 
 export const labels = [
@@ -33,48 +34,6 @@ const clubs = [
     'AI Product Manager',
     '我把产品验证搬到工厂。和工程师一起改图、复查故障信号，把现场的判断标准写进智能体，再用客户的图纸和设备数据验收。',
     'I work on site with engineers. We turn drawing reviews and fault diagnosis into agent workflows, then test them against real drawings and equipment signals.',
-  ],
-];
-const portfolio = [
-  [
-    '纳米 AI',
-    '多人协作创作',
-    'Nami AI',
-    'A shared video studio',
-    '脚本一改，配音和分镜容易拿错稿。我把每个镜头和对应脚本、素材绑定，让文案和备图并行，等创作者确认后再启动整批生成。',
-    '长任务在后台继续跑，创作者收到通知再回来取成片。',
-    'When a script changes, artists can be left working from an old draft. I linked each shot to its source and let writing and image prep run in parallel.',
-    'Once the team signs off, generation runs in the background and notifies the creators.',
-  ],
-  [
-    '设备健康平台',
-    '球磨机轴承预警',
-    'Equipment health',
-    'Bearing alerts',
-    '总振动趋势很平，轴承局部仍可能出现异常冲击。我和算法团队把两类信号放进同一条预警，让工程师直接调出异常前后的波形。',
-    '预警上线后，现场可以从设备定位到具体轴承，缩小检修范围。',
-    'A steady vibration trend can hide a local impact. I worked with the signal team to connect both clues in one alert with a waveform replay.',
-    'The live system takes an engineer from the machine to the specific bearing to inspect.',
-  ],
-  [
-    '机械 CAD',
-    '工程图智能体',
-    'Mechanical CAD',
-    'Editable drawings',
-    '一处尺寸改动，几张视图要一起变。我把识图、参数建模和校验拆给不同工具，模型读几何关系，CAD 用同一组参数重建视图。',
-    '在客户样图上验证尺寸联动和公差保留，歧义项交给工程师复核。',
-    'A change in one dimension has to carry through every view. I designed an agent workflow where the model reads geometry and CAD rebuilds views from shared parameters.',
-    'Test drawings retained dimensions and tolerances, with ambiguous details flagged for review.',
-  ],
-  [
-    '笔墨写作',
-    '从提纲到成稿',
-    'Bimo AI',
-    'From outline to draft',
-    '长文写到一半才发现方向偏了，作者往往要从头再来。我把章节目标、前文和文体要求分别传给模型，让作者能单独重写一段。',
-    '已确认的内容原样保留，切换底层模型后仍能沿用这套写作流程。',
-    'When a draft drifts off course, starting over is expensive. I separated the chapter goal, context and style so writers can regenerate a single passage.',
-    'Approved text stays intact, even as the underlying model changes.',
   ],
 ];
 const names = [
@@ -136,20 +95,8 @@ export function build(lang) {
  <div id="night"></div>
  <div id="fan" aria-hidden="true">${[1, 2, 3].map((i) => `<div class="fanShot">${artwork(i, lang)}</div>`).join('')}</div>
  <section id="showcase" aria-label="${T('作品集', 'Selected work')}">
- ${portfolio
-   .map(
-     (
-       [title, headline, en, sub, copy, outcome, enCopy, enOutcome],
-       i,
-     ) => `<article class="project layer" style="--ink:${['#8076c7', '#288c91', '#3278bb', '#b08242'][i]}">
-   <div class="workline">
-   <div class="writing"><div class="kicker"><i></i>0${i + 1} &nbsp; / &nbsp; 04</div>
-   <h2>${T(title, en)}</h2><h3>${T(headline, sub)}</h3>
-   <p>${T(copy, enCopy)}</p><p>${T(outcome, enOutcome)}</p></div>
-   <div class="object">${artwork(i, lang)}</div></div>
- </article>`,
-   )
-   .join('')}</section>
+ ${screens(lang)}
+ <canvas id="bridge" aria-hidden="true"></canvas><div id="lastFrame" aria-hidden="true"></div></section>
  <section class="layer" id="finish"><div>
    <div class="kicker"><i></i>FULL TIME</div>
    <h2>LEEZY<span>10</span></h2>
