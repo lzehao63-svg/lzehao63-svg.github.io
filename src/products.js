@@ -1,7 +1,7 @@
-import { swarmRecord, updateSwarm } from './swarm.js?v=24';
+import { swarmRecord, updateSwarm } from './swarm.js?v=25';
 import { record, reveal } from './evidence.js?v=24';
 import { icon } from './icons.js?v=18';
-import { fade, fraction, mix } from './sequence.js?v=24';
+import { fade, fraction, mix } from './sequence.js?v=25';
 import { mill, updateMill } from './mill.js?v=22';
 import { drawing, updateDrawing } from './drawing.js?v=22';
 
@@ -15,22 +15,22 @@ function cases(en) {
     [
       T('纳米 AI', 'Nami AI'),
       T('蜂群智能体', 'Agent swarm'),
-      T(['提出需求', '拆解任务', '分工复核'], ['Brief', 'Plan', 'Review']),
+      T(['提出需求', '拆解任务', '检索复核'], ['Brief', 'Plan', 'Research']),
       T(
         [
-          '故宫文创怎样兼顾传统和现代审美？只转发成稿，接手的同事看不到检索过程，想核对结论就得重新查。',
-          '规划智能体把问题拆成六项检索。我在调研后设计了共享任务方案，让团队从这份计划开始分工。',
-          '深度搜索智能体逐项检索。按我的方案，设计同事核对纹样出处，运营同事查市场反馈，两人共用一份记录。',
-          '生成报告智能体把 56 条搜索结果汇成一份带引用的图文报告。有结论存疑时，复核人能回到对应的检索记录。',
+          '一份报告往往要几个人一起核对。调研时我发现，只分享成稿，接手的人还得重新找依据。',
+          '我设计了共享任务方案。规划智能体把问题拆成六项，团队可以直接按研究方向分工。',
+          '把分工和检索记录放在一起。设计查纹样出处，运营看市场反馈，接手时能接着同一条任务往下做。',
+          '报告附带来源。我的方案让同事从有疑问的结论回到原检索记录，只复核有分歧的部分。',
         ],
         [
-          'How does the Palace Museum balance heritage and modern taste? Passing on just the finished report leaves reviewers without the evidence behind it.',
-          'I designed a shared review plan after studying team workflows. Here the planner splits the question into six searches that teammates could divide among themselves.',
-          'The research agent checks objects, design and market feedback. My proposal pairs each assignment with its search history so teammates can cross-check findings.',
-          'In this public replay, the report agent turns 56 search results into one illustrated report. Reviewers can return to the supporting research.',
+          'Reviewers had to repeat searches when teammates shared only the final report.',
+          'I designed a shared review plan. Teams could divide the six research tasks as soon as the planner outlined them.',
+          'Designers could verify motifs and marketers could check demand, sharing the same search history.',
+          'The report links to its sources. My proposal lets reviewers revisit just the evidence behind a disputed claim.',
         ],
       ),
-      T(['6', '项检索 · 1 份研究报告'], ['6', 'searches · 1 research report']),
+      T(['56', '条检索结果 · 1 份图文报告'], ['56', 'results · 1 illustrated report']),
     ],
     [
       T('设备健康平台', 'Equipment health'),
@@ -315,7 +315,7 @@ export function screens(lang) {
   });
 }
 const standard = [0, 0.207, 0.513, 0.841];
-const swarmStages = [0, 0.184, 0.393, 0.798];
+const swarmStages = [0, 0.217, 0.429, 0.818];
 export function updateProduct(el, t, lang, minimal) {
   const idx = +el.dataset.case;
   const starts = idx === 0 ? swarmStages : standard;
@@ -325,15 +325,19 @@ export function updateProduct(el, t, lang, minimal) {
     v.classList.toggle('past', i < stage);
   });
   list(el, '.decision p', (v, i) => {
+    // Show one caption at a time when the wheel stops mid-change.
     const exit = i === 3 ? 0 : fade(t, starts[i + 1] - 0.012, starts[i + 1] + 0.012);
     const arrive = i === 0 ? 1 : fade(t, starts[i] - 0.012, starts[i] + 0.012);
-    v.style.opacity = arrive * (1 - exit);
-    v.style.transform = minimal ? 'none' : `translate3d(0,${(1 - arrive) * -8 - 8 * exit}px,0)`;
+    v.style.opacity = Number(stage === i);
+    const offset = i === stage ? 1 - arrive - exit : 0;
+    v.style.transform = minimal ? 'none' : `translate3d(0,${offset * 16}px,0)`;
   });
   const score = fade(t, starts[3] - 0.03, starts[3] + 0.021);
-  at(el, '.steps').style.opacity = 1 - fade(score, 0, 0.52);
+  const steps = at(el, '.steps');
+  steps.style.opacity = Number(stage < 3);
+  steps.style.transform = minimal ? 'none' : `translateY(${-score * 15}px)`;
   const out = at(el, '.outcome');
-  out.style.opacity = fade(score, 0.36, 1);
+  out.style.opacity = Number(stage === 3);
   out.style.transform = minimal ? 'none' : `translateY(${(1 - score) * 12}px)`;
   at(el, '.demoProgress i').style.transform = `scaleX(${t})`;
   if (idx === 0) return updateSwarm(el, t, minimal);

@@ -28,6 +28,17 @@ export const smooth = (x) => clip(x) ** 2 * (3 - 2 * clip(x));
 export const fade = (x, a, b) => smooth(fraction(x, a, b));
 export const windowed = (x, a, b, c, d) => fade(x, a, b) * (1 - fade(x, c, d));
 export const mix = (x, y, f) => x + (y - x) * f;
+// Give the Nami walkthrough extra scrolling distance without changing the
+// kick, camera, replay cues or shared-element handoffs on the story clock.
+const first = works + 1.01;
+const walk = stride - 1.56;
+const extra = 3.6;
+export const travel = end + extra;
+export const toScroll = (point) => (point + extra * fraction(point, first, first + walk)) / travel;
+export function fromScroll(progress) {
+  const x = progress * travel;
+  return x - extra * fraction(x, first, first + walk + extra);
+}
 export function beat(p) {
   const kick =
     p < 6.06

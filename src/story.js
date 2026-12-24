@@ -1,13 +1,16 @@
-import { gallery } from './gallery.js?v=24';
+import { gallery } from './gallery.js?v=25';
 import { trigger, playhead, duration, start, landed } from './take.js?v=20';
 import { replay } from './replay.js?v=20';
-import { build, labels } from './programme.js?v=24';
+import { build, labels } from './programme.js?v=25';
 import { tiltBadge } from './badge.js?v=19';
 import { scrubArt } from './studio.js?v=24';
 import { explosion, rain } from './effect.js?v=20';
 import {
   end,
   anchors,
+  toScroll,
+  fromScroll,
+  travel,
   finishAt,
   impact,
   beat,
@@ -16,7 +19,7 @@ import {
   fraction,
   mix,
   windowed,
-} from './sequence.js?v=24';
+} from './sequence.js?v=25';
 
 const $ = (s) => document.querySelector(s);
 const all = (s) => Array.from(document.querySelectorAll(s));
@@ -208,7 +211,7 @@ const state = (value) => ($('#reel').dataset.take = value);
 function goTo(point) {
   gate.reset(point);
   p = target = point;
-  window.scrollTo({ top: (point / end) * range(), behavior: 'instant' });
+  window.scrollTo({ top: toScroll(point) * range(), behavior: 'instant' });
 }
 function begin() {
   take = {
@@ -301,7 +304,7 @@ function locate() {
   refresh();
 }
 function onProgress(q) {
-  target = clip(q) * end;
+  target = fromScroll(clip(q));
   if (take) {
     if (target < start - 0.32) {
       stop('idle');
@@ -320,7 +323,7 @@ function sync() {
   else window.addEventListener('scroll', read, { passive: true });
   read();
 }
-$('#distance').style.setProperty('--span', end * 88 + 'svh');
+$('#distance').style.setProperty('--span', travel * 88 + 'svh');
 history.scrollRestoration = 'manual';
 state('idle');
 window.addEventListener('hashchange', locate);

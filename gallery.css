@@ -909,3 +909,36 @@
     max-width: 56%;
   }
 }
+
+/* Keep the same edges and type hierarchy for all four products. */
+.product {
+  grid-template-columns: minmax(0, 1fr);
+}
+.project .appBar,
+.project .desk,
+.project .playByPlay {
+  min-width: 0;
+}
+.project .steps {
+  color: color-mix(in srgb, var(--muted) 88%, var(--ground));
+}
+@media (max-aspect-ratio: 19/20) {
+  .project {
+    --gap: 4.55vw;
+  }
+  .project .appBar {
+    gap: 1.6vw;
+  }
+  .project .appBar:lang(en) {
+    font-size: 3.34vw;
+  }
+  .project .demoTag:lang(en) {
+    font-size: min(2.68vw, 1.52dvh);
+  }
+  .project .appName:lang(en) {
+    gap: 0.42em;
+  }
+  .project .appName:lang(en) h2 {
+    font-size: 1.04em;
+  }
+}

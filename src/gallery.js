@@ -1,5 +1,5 @@
-import { fade, mix, works, stride, finishAt, fraction } from './sequence.js?v=24';
-import { updateProduct, wave } from './products.js?v=24';
+import { fade, mix, works, stride, finishAt, fraction } from './sequence.js?v=25';
+import { updateProduct, wave } from './products.js?v=25';
 
 // The panel travels as a single surface. Keep its live UI at viewport
 // resolution so type and technical drawings are still sharp at 1:1.
@@ -173,7 +173,7 @@ export function gallery(projects, lang, show) {
         if (portrait) {
           const crop = 1 - settle;
           dy += h * z * 0.254 * crop;
-          el.style.clipPath = `inset(${9.6 * crop}% ${4.95 * crop}% ${60.4 * crop}% round 18px)`;
+          el.style.clipPath = `inset(${26 * crop}% ${4.95 * crop}% ${44 * crop}% round 18px)`;
         }
         ry = -20 * (1 - launch);
         rz = -10 * (1 - settle);
