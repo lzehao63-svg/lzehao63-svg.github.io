@@ -1,7 +1,7 @@
-import { gallery } from './gallery.js?v=25';
+import { gallery } from './gallery.js?v=26';
 import { trigger, playhead, duration, start, landed } from './take.js?v=20';
 import { replay } from './replay.js?v=20';
-import { build, labels } from './programme.js?v=25';
+import { build, labels } from './programme.js?v=26';
 import { tiltBadge } from './badge.js?v=19';
 import { scrubArt } from './studio.js?v=24';
 import { explosion, rain } from './effect.js?v=20';
@@ -19,7 +19,7 @@ import {
   fraction,
   mix,
   windowed,
-} from './sequence.js?v=25';
+} from './sequence.js?v=26';
 
 const $ = (s) => document.querySelector(s);
 const all = (s) => Array.from(document.querySelectorAll(s));

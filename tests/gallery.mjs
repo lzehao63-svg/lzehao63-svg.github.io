@@ -1,3 +1,5 @@
+import { cadPosition } from '../src/cad.js';
+import { writerFrame } from '../src/writer.js';
 import { existsSync } from 'node:fs';
 import { swarmPosition } from '../src/swarm.js';
 import { test } from 'node:test';
@@ -35,7 +37,7 @@ test('Each deep link and the active steps are inside a full-screen product', () 
 });
 test('Both ends of each shared-element transition use the same clock', () => {
   for (let i = 0; i < 3; i++) {
-    for (let j = -38; j <= 32; j++) {
+    for (let j = -38; j <= 77; j++) {
       const t = works + (i + 1) * stride + j / 100;
       assert.ok(Math.abs(progressFor(t, i).outPoint - progressFor(t, i + 1).inPoint) < 1e-10);
     }
@@ -72,7 +74,14 @@ test('The four screen walkthroughs are bilingual and do not need clicks', () => 
     const captures = new Set(
       [...html.matchAll(/(?:src|srcset)="(\.\/assets\/work\/[^"]+)"/g)].map((m) => m[1]),
     );
-    assert.equal(captures.size, 30);
+    const counts = ['mill-', 'cad-', 'outline-', 'expand-'].map(
+      (prefix) => [...captures].filter((path) => path.startsWith('./assets/work/' + prefix)).length,
+    );
+    assert.deepEqual(counts, [8, 8, 2, 1]);
+    assert.equal((html.match(/data-incoming/g) || []).length, 3);
+    assert.match(nami, /namiVerify/);
+    assert.match(nami, /planLinks/);
+    assert.doesNotMatch(html, /class="plate"|class="locator"/);
     assert.equal([...captures].filter((path) => path.includes('/swarm/')).length, 5);
     for (const file of captures) assert.ok(existsSync(new URL('../' + file, import.meta.url)), file);
     assert.doesNotMatch(
@@ -97,7 +106,12 @@ test('Scroll distance can expand for research without offsetting deep links or t
     assert.ok(Math.abs(fromScroll(q) - time) < 1e-9);
     prior = q;
   }
-  assert.ok(toScroll(13) - toScroll(11) > 2 * (toScroll(18) - toScroll(16)));
+  const second = toScroll(3) - toScroll(2);
+  for (let i = 0; i < 4; i++) {
+    const mid = works + stride * i + 2;
+    assert.ok(toScroll(mid + 1) - toScroll(mid) > 1.7 * second);
+    assert.ok(Math.abs(toScroll(mid - 1.5) - toScroll(mid - 2) - 0.5 * second) < 1e-10);
+  }
 });
 test('The agent handoffs follow the input, six searches and report in both directions', () => {
   for (const minimal of [false, true]) {
@@ -128,5 +142,28 @@ test('The agent handoffs follow the input, six searches and report in both direc
       assert.equal(new Set(frames.map((f) => f.done)).size, 7);
       assert.ok(swarmPosition(0.848).write > 0 && swarmPosition(0.848).write < 1);
     }
+  }
+});
+
+test('The bore changes only after the new dimension is entered and both views are updated', () => {
+  for (const minimal of [false, true]) {
+    assert.equal(cadPosition(0, minimal).bore, 40);
+    assert.equal(cadPosition(0.38, minimal).zoom, 1);
+    assert.equal(cadPosition(1, minimal).bore, 56);
+    assert.equal(cadPosition(1, minimal).section, 1);
+    for (let i = 0; i <= 300; i++) {
+      const f = cadPosition(i / 300, minimal);
+      assert.ok(f.bore >= 40 && f.bore <= 56);
+      if (f.bore > 40) assert.equal(f.entered, '56');
+    }
+  }
+});
+test('Only accept the selected paragraph once the rewrite has finished', () => {
+  for (const minimal of [false, true]) {
+    const states = Array.from({ length: 301 }, (_, i) => writerFrame(i / 300, minimal));
+    assert.ok(states.some((s) => s.selection === 1 && !s.accepted));
+    assert.ok(states.filter((s) => s.accepted).every((s) => s.expanded === 1));
+    assert.ok(states.filter((s) => s.finish > 0).every((s) => s.accepted));
+    assert.equal(states.at(-1).finish, 1);
   }
 });

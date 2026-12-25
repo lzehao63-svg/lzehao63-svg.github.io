@@ -28,16 +28,30 @@ export const smooth = (x) => clip(x) ** 2 * (3 - 2 * clip(x));
 export const fade = (x, a, b) => smooth(fraction(x, a, b));
 export const windowed = (x, a, b, c, d) => fade(x, a, b) * (1 - fade(x, c, d));
 export const mix = (x, y, f) => x + (y - x) * f;
-// Give the Nami walkthrough extra scrolling distance without changing the
-// kick, camera, replay cues or shared-element handoffs on the story clock.
-const first = works + 1.01;
+// Each demo gets its own reading time. Both mappings leave the kick,
+// anchors and handoff geometry on the same reversible story clock.
 const walk = stride - 1.56;
-const extra = 3.6;
-export const travel = end + extra;
-export const toScroll = (point) => (point + extra * fraction(point, first, first + walk)) / travel;
+const extra = [3.6, 2.35, 2.65, 2.7];
+const bands = extra.map((distance, index) => {
+  const begin = works + 1.01 + stride * index;
+  const top = begin + extra.slice(0, index).reduce((n, v) => n + v, 0);
+  return { begin, top, distance };
+});
+export const travel = end + extra.reduce((n, v) => n + v, 0);
+export function toScroll(point) {
+  const used = bands.reduce(
+    (v, { begin, distance }) => v + distance * fraction(point, begin, begin + walk),
+    0,
+  );
+  return (point + used) / travel;
+}
 export function fromScroll(progress) {
   const x = progress * travel;
-  return x - extra * fraction(x, first, first + walk + extra);
+  const used = bands.reduce(
+    (v, { top, distance }) => v + distance * fraction(x, top, top + walk + distance),
+    0,
+  );
+  return x - used;
 }
 export function beat(p) {
   const kick =

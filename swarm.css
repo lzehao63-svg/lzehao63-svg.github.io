@@ -381,11 +381,11 @@
   /* Six rows condense into a single progress strip without remounting. */
   --narrow: min(1, calc(var(--fold) * 2));
   --move: max(0, calc(var(--fold) * 2 - 1));
-  --x: calc(var(--col) * 50%);
+  --x: calc(var(--col) * 62%);
   --y: calc(18% + var(--row) * 25.5%);
   left: calc(var(--x) * (1 - var(--fold)) + var(--ix) * 16.66666% * var(--fold));
   top: calc(var(--y) * (1 - var(--move)) + 4% * var(--move));
-  width: calc(50% - 33.3333% * var(--narrow));
+  width: calc(38% - 21.33333% * var(--narrow));
   height: calc(25.5% - 14% * var(--narrow));
   padding: min(0.43cqw, 0.83cqh);
   transform: translateY(calc(var(--lift) * 22% + var(--collect) * 215%))
@@ -690,9 +690,9 @@
     transform: scaleX(var(--flow));
   }
   .planItem {
-    --x: 0%;
+    --x: 18%;
     --y: calc(15% + var(--ix) * 13.5%);
-    width: calc(100% - 83.33333% * var(--narrow));
+    width: calc(82% - 65.33333% * var(--narrow));
     height: calc(13.5% - 1% * var(--fold));
     padding: min(0.48cqh, 1cqw);
   }
@@ -920,5 +920,191 @@
 @media (max-aspect-ratio: 19/20) {
   .queryLine {
     font-size: 1em;
+  }
+}
+
+/* The planning hub and report use the same six indexed branches. */
+.planLinks,
+.routes,
+.returns {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.routes,
+.returns {
+  overflow: visible;
+  fill: none;
+  stroke-width: 0.34;
+  stroke-linecap: round;
+}
+.routes path,
+.returns path {
+  stroke-dasharray: 1;
+  stroke: var(--purple);
+}
+.returns path {
+  stroke: #52af98;
+}
+.planLinks {
+  background:
+    radial-gradient(ellipse at 50% 56%, #ded7ff88, transparent 38%),
+    radial-gradient(#4c40a31a 0.7px, transparent 1px) center / 0.87em 0.87em;
+  mask-image: linear-gradient(transparent 11%, black 28%, black 82%, transparent);
+}
+.planHub {
+  position: absolute;
+  left: 50%;
+  top: 56.25%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 10%;
+  color: white;
+  background: radial-gradient(circle at 35% 24%, #9278fe, #573bd3 68%, #4625ab);
+  box-shadow:
+    0 0 0 0.38em #7656ff1a,
+    0 0 0 0.75em #8465f814,
+    0 0.3em 1em #7156d82c;
+}
+.planHub .icon {
+  width: 58%;
+  height: 58%;
+}
+.routes.tall {
+  display: none;
+}
+.planItem:not(.tab) .planCell {
+  box-shadow:
+    0 0.25em 0.85em #20068b08,
+    inset 0 0 0 1px #6851b127;
+  background: linear-gradient(140deg, white, #f7f7ff);
+}
+.planItem:not(.tab) .planCell i {
+  font-size: 0.78em;
+}
+.planItem:not(.tab) .planCell {
+  gap: calc(0.52em * (1 - var(--fold)));
+  padding-inline: calc(0.68em * (1 - var(--fold)));
+}
+.planItem:not(.tab) .planCell small {
+  font-size: 0.76em;
+}
+.planItem:not(.tab) .planCell:lang(en) small {
+  font-size: 0.7em;
+}
+.namiDigest {
+  position: relative;
+}
+.deliverText:last-of-type > span {
+  background: linear-gradient(90deg, #fbe791, #ffefb4) no-repeat left 0.15em / calc(100% * var(--select))
+    1.35em;
+}
+.focusClaim {
+  position: absolute;
+  left: 30%;
+  bottom: 34%;
+  filter: drop-shadow(0 2px 4px #14325629);
+}
+.focusClaim .icon {
+  width: 1.7em;
+  height: 1.7em;
+  fill: #3b2b7a;
+  stroke: white;
+}
+.namiVerify {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #fff;
+  font-size: 0.91em;
+}
+.namiVerify > b,
+.namiVerify > span {
+  display: flex;
+  gap: 0.52em;
+  align-items: center;
+  padding: 0.78em 0.94em;
+}
+.namiVerify > b {
+  color: #5d46bd;
+  background: #f5f3ff;
+}
+.namiVerify > span {
+  color: var(--success);
+  background: #f0fbf6;
+}
+.verifyPage {
+  position: relative;
+  overflow: hidden;
+}
+.verifyShot {
+  position: absolute;
+  left: -2.8%;
+  width: 105.6%;
+  top: 50%;
+  transform: translateY(-61.6%);
+}
+.namiVerify .verifyShot img {
+  transform: none;
+}
+.verifyShot span {
+  position: absolute;
+  left: 7%;
+  top: 57.7%;
+  height: 7.6%;
+  width: calc(var(--review) * 86%);
+  background: #ffcd3473;
+  mix-blend-mode: multiply;
+}
+@media (max-aspect-ratio: 19/20) {
+  .planLinks {
+    background: radial-gradient(ellipse at 7% 55%, #ebe6ff, transparent 28%);
+  }
+  .routes.wide {
+    display: none;
+  }
+  .routes.tall {
+    display: block;
+  }
+  .planHub {
+    left: 6%;
+    top: 55.5%;
+    width: 13%;
+    box-shadow: 0 0 0 0.38em #775cff22;
+  }
+  .planItem:not(.tab) .planCell div {
+    gap: calc(0.67em * (1 - var(--fold)));
+  }
+  .planItem:not(.tab) .planCell {
+    padding-inline: calc(0.49em * (1 - var(--fold)));
+  }
+  .namiVerify {
+    font-size: 0.8em;
+  }
+  .namiVerify > b,
+  .namiVerify > span {
+    padding: 0.49em 0.8em;
+  }
+  .focusClaim {
+    bottom: 25%;
+  }
+}
+@media (min-aspect-ratio: 19/20) and (max-aspect-ratio: 1.45) {
+  .planItem:not(.tab) .planCell small {
+    font-size: 0.72em;
+  }
+}
+@media (max-height: 660px) and (max-aspect-ratio: 19/20) {
+  .namiVerify > b {
+    display: none;
+  }
+  .namiVerify {
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 }

@@ -1,5 +1,5 @@
-import { fade, mix, works, stride, finishAt, fraction } from './sequence.js?v=25';
-import { updateProduct, wave } from './products.js?v=25';
+import { fade, mix, works, stride, finishAt, fraction } from './sequence.js?v=26';
+import { updateProduct, wave } from './products.js?v=26';
 
 // The panel travels as a single surface. Keep its live UI at viewport
 // resolution so type and technical drawings are still sharp at 1:1.
@@ -7,10 +7,10 @@ export function progressFor(t, index) {
   const q = t - works - index * stride;
   return {
     q,
-    zoom: fade(q, 0.445, 1.23),
+    zoom: index ? 1 : fade(q, 0.445, 1.23),
     progress: fraction(q, 1.01, stride - 0.55),
-    inPoint: index ? fade(q, -0.38, 0.32) : fade(t, 8.69, 8.87),
-    outPoint: fade(q, stride - 0.38, stride + 0.32),
+    inPoint: index ? fade(q, -0.38, 0.77) : fade(t, 8.69, 8.87),
+    outPoint: fade(q, stride - 0.38, stride + 0.77),
   };
 }
 const box = (node, s) => node.querySelector(s).getBoundingClientRect();
@@ -18,106 +18,144 @@ function ring(svg, x, y, r) {
   const m = svg.getScreenCTM();
   return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, r * Math.hypot(m.a, m.b)];
 }
-const color = (u, s, e) => 'rgb(' + s.map((v, i) => Math.round(mix(v, e[i], u))).join(',') + ')';
+// The next product is already live beneath the reveal. The canvas draws
+// only the short seam connecting the two surfaces. Coordinates are screen
+// pixels, so the geometry also follows tablet rotation and the address bar.
+function sweep(ctx, target, w, h, u) {
+  const dest = box(target, '[data-incoming]');
+  const pivot = Math.max(0.24, Math.min(0.82, (dest.left + dest.width * 0.55) / w));
+  const edge = h * (1 - u);
+  const crest = Math.sin(u * Math.PI);
+  const size = Math.min(w, h) * crest;
+  const samples = [];
+  for (let i = 0; i <= 96; i++) {
+    const x = i / 96;
+    const z = (x - pivot) * 6;
+    const y =
+      edge +
+      size * (0.083 * Math.sin(4.1 * x + u * 3.6) - 0.026 * Math.exp(-z * z) * Math.sin(54 * x - u * 12));
+    samples.push([x * w, y]);
+  }
+  target.style.clipPath =
+    'polygon(0 100%,' +
+    samples.map(([x, y]) => x.toFixed(1) + 'px ' + y.toFixed(1) + 'px').join(',') +
+    ',100% 100%)';
+  ctx.beginPath();
+  samples.forEach(([x, y]) => ctx.lineTo(x, y));
+  const light = ctx.createLinearGradient(0, 0, w, 0);
+  light.addColorStop(0, '#c9b6ff');
+  light.addColorStop(0.54, '#dcffff');
+  light.addColorStop(1, '#65e2d2');
+  ctx.strokeStyle = light;
+  ctx.lineWidth = 2;
+  ctx.shadowBlur = 10;
+  ctx.shadowColor = '#52d5ce';
+  ctx.stroke();
+  // Sweep the pulse over the edge at the cadence of the user's scroll.
+  ctx.translate(0, edge - size * 0.022);
+  ctx.scale(w / 1000, size / 175);
+  ctx.translate(0, -50);
+  ctx.globalAlpha = 0.7 * crest;
+  ctx.lineWidth = 1.45;
+  ctx.strokeStyle = '#bafef9';
+  ctx.stroke(new Path2D(wave(u)));
+}
+
+function aperture(ctx, current, target, w, h, u) {
+  const [a, b, r] = ring(current.querySelector('.plantScene svg'), 381, 281, 190);
+  const hole = box(target, '[data-incoming]');
+  const x = mix(a, hole.left + hole.width / 2, u);
+  const y = mix(b, hole.top + hole.height / 2, u);
+  const toCorner = Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) + 1;
+  const core = mix(r, hole.width * 0.5, u);
+  const opening = mix(r * 0.55 * fade(u, 0, 0.28), toCorner, fade(u, 0.1, 1));
+  target.style.clipPath = `circle(${opening}px at ${x}px ${y}px)`;
+  ctx.translate(x, y);
+  ctx.rotate(((u - 1) * Math.PI) / 3);
+  ctx.strokeStyle = '#66d8e4';
+  ctx.shadowColor = '#246b98';
+  ctx.shadowBlur = 6;
+  const hoop = (rad, line = 1, X = 0, Y = 0) => {
+    ctx.beginPath();
+    ctx.arc(X, Y, Math.max(0, rad), 0, Math.PI * 2);
+    ctx.lineWidth = line;
+    ctx.stroke();
+  };
+  hoop(opening, 2);
+  const fadeOut = 1 - fade(u, 0.62, 0.95);
+  ctx.globalAlpha = fadeOut;
+  ctx.strokeStyle = u > 0.3 ? '#2484bb' : '#9ff5e4';
+  hoop(core, 1.55);
+  hoop(core * mix(0.52, 0.25, u), 1.5);
+  ctx.setLineDash([7, 5]);
+  hoop(core * 0.75);
+  ctx.setLineDash([]);
+  for (let k = 0; k < 6; k++) {
+    const angle = (k * Math.PI) / 3;
+    hoop(core * 0.074, 1.5, core * 0.75 * Math.cos(angle), core * 0.75 * Math.sin(angle));
+  }
+}
+
+function leaf(ctx, target, w, h, u) {
+  const paper = box(target, '[data-incoming]');
+  const bend = Math.min(w, h) * Math.sin(Math.PI * u);
+  const left = w * (1 - u);
+  // Reveal paper along the vertical edge of a turning sheet.
+  const sweep = (x) => left + bend * (0.27 * (x - 0.45) - 0.086 * Math.sin(x * Math.PI));
+  const points = Array.from({ length: 33 }, (_, i) => [sweep(i / 32), (i * h) / 32]);
+  target.style.clipPath =
+    'polygon(100% 0,' +
+    points.map(([x, y]) => x.toFixed(1) + 'px ' + y.toFixed(1) + 'px').join(',') +
+    ',100% 100%)';
+  ctx.beginPath();
+  points.forEach(([x, y]) => ctx.lineTo(x, y));
+  ctx.strokeStyle = '#fef1d3';
+  ctx.shadowColor = '#030e21aa';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetX = -7;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  const f = fade(u, 0.14, 0.84);
+  for (let k = 0; k < 7; k++) {
+    const slot = (k + 1) / 8;
+    const y = mix(h * (0.18 + 0.65 * slot), paper.top + paper.height * slot, f);
+    const x = sweep(y / h);
+    const length = bend * (0.12 + 0.04 * Math.cos(k * 3 + f));
+    const g = ctx.createLinearGradient(x - length, y, x + length, y);
+    g.addColorStop(0, '#9cd5ff00');
+    g.addColorStop(0.47, '#cae5ff');
+    g.addColorStop(0.53, '#b99770');
+    g.addColorStop(1, '#bea27700');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(x - length, y);
+    ctx.bezierCurveTo(x, y - bend * 0.04, x, y, x + length, y);
+    ctx.stroke();
+  }
+}
+
 function bridge(canvas, a, b, i, u) {
   const w = innerWidth,
-    h = innerHeight;
-  const d = Math.min(1.75, devicePixelRatio);
+    h = innerHeight,
+    d = Math.min(1.75, devicePixelRatio);
   if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) {
     canvas.width = Math.round(w * d);
     canvas.height = Math.round(h * d);
   }
-  canvas.style.opacity = fade(u, 0, 0.24) * (1 - fade(u, 0.72, 1));
-  const c = canvas.getContext('2d');
-  c.setTransform(d, 0, 0, d, 0, 0);
-  c.clearRect(0, 0, w, h);
-  const flare = Math.sin(Math.PI * u);
-  const small = w < h;
-  if (i === 0) {
-    // Carry the portfolio progress line into the sensor trace.
-    const src = box(a, '.demoProgress'),
-      dst = box(b, '.soundGraph');
-    const x = mix(src.left, dst.left, u),
-      y = mix(src.top + src.height * 0.5, dst.top + dst.height * 0.5, u) - flare * h * (small ? 0.15 : 0.214);
-    const span = mix(src.width, dst.width, u) + w * 0.17 * flare;
-    const amp = mix(src.height, dst.height, u) + Math.min(w, h) * 0.33 * flare;
-    const col = color(u, [190, 171, 255], [97, 232, 218]);
-    c.translate(x - 0.085 * w * flare, y - amp * 0.5);
-    c.scale(span / 1000, amp / 100);
-    c.lineWidth = 1.38;
-    c.shadowBlur = 14 * flare;
-    c.shadowColor = c.strokeStyle = col;
-    c.stroke(new Path2D(wave(u)));
-  } else if (i === 1) {
-    // Match the pitch circles in the two coordinate systems.
-    const src = ring(a.querySelector('.plantScene svg'), 381, 281, 192);
-    const dst = ring(b.querySelector('.blueCanvas svg'), 265, w / h < 0.95 ? 217 : 246, 160);
-    const [x, y, r] = src.map((v, j) => mix(v, dst[j], u));
-    const col = color(u, [113, 223, 201], [152, 201, 255]);
-    c.translate(x, y);
-    const radius = r * (1 + flare * 0.59);
-    c.scale(radius / 160, radius / 160);
-    c.rotate((u - 1) * 1.0472);
-    c.strokeStyle = col;
-    c.shadowBlur = 12 * flare;
-    c.shadowColor = col;
-    const hoop = (s, width = 1.2, X = 0, Y = 0) => {
-      c.beginPath();
-      c.arc(X, Y, s, 0, 2 * Math.PI);
-      c.lineWidth = width;
-      c.stroke();
-    };
-    hoop(160, 2);
-    hoop(mix(100, 40, u), 2.4);
-    c.setLineDash([10, 6]);
-    hoop(120);
-    c.setLineDash([]);
-    for (let k = 0; k < 6; k++) {
-      const a = (k * Math.PI) / 3;
-      hoop(12, 2, 120 * Math.sin(a), 120 * Math.cos(a));
-    }
-    for (let k = 0; k < 72; k++) {
-      c.rotate(Math.PI / 36);
-      c.beginPath();
-      c.moveTo(176, 0);
-      c.lineTo(k % 6 ? 181 : 190, 0);
-      c.stroke();
-    }
-  } else {
-    // The ruled blueprint lines flatten into the baselines of the manuscript.
-    const src = box(a, '.blueCanvas'),
-      dst = box(b, '.prose');
-    c.lineWidth = 1.5;
-    for (let k = 0; k < 7; k++) {
-      const time = fade(u, 0.023 * k, 0.85 + 0.023 * k);
-      c.globalAlpha = 0.65 + 0.3 * Math.cos(k * 0.45);
-      c.strokeStyle =
-        time < 0.55
-          ? color(time / 0.55, [134, 202, 255], [254, 225, 171])
-          : color((time - 0.55) / 0.45, [254, 225, 171], [130, 89, 34]);
-      const l = mix(src.left, dst.left, time),
-        r = mix(src.right, dst.right - (k % 3 === 2 ? dst.width * 0.31 : 0), time);
-      const y =
-        mix(src.top + src.height * (0.2 + k * 0.095), dst.top + ((k + 0.7) * dst.height) / 7, time) -
-        h * 0.09 * Math.sin(Math.PI * time);
-      const arc = Math.sin(time * Math.PI) * (small ? 55 : 92);
-      c.lineWidth = small ? 1.4 : 2.1;
-      c.shadowColor = c.strokeStyle;
-      c.shadowBlur = 9 * flare;
-      c.beginPath();
-      c.moveTo(l, y);
-      c.bezierCurveTo(l + (r - l) * 0.35, y - arc, l + (r - l) * 0.59, y + arc, r, y);
-      c.stroke();
-      c.lineWidth = 1.2;
-      const tx = mix(l, r, time),
-        ty = y + 3 * arc * (1 - time) * time * (2 * time - 1);
-      c.beginPath();
-      c.arc(tx, ty, 3.5 * flare, 0, Math.PI * 2);
-      c.fillStyle = c.strokeStyle;
-      c.fill();
-    }
-  }
+  canvas.style.opacity = fade(u, 0, 0.14) * (1 - fade(u, 0.8, 1));
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  if (i === 0) sweep(ctx, b, w, h, u);
+  if (i === 1) aperture(ctx, a, b, w, h, u);
+  if (i === 2) leaf(ctx, b, w, h, u);
+  ctx.restore();
 }
+
 export function gallery(projects, lang, show) {
   const link = document.getElementById('bridge'),
     finish = document.getElementById('finish');
@@ -148,9 +186,18 @@ export function gallery(projects, lang, show) {
       const leave = i === 3 ? transition : outPoint;
       const alpha = minimal
         ? Number(q >= 0 && q < stride)
-        : (i === 0 ? inPoint : fade(inPoint, 0.456, 0.92)) * (1 - fade(leave, 0.07, i === 3 ? 0.85 : 0.49));
+        : (i === 0 ? inPoint : Number(inPoint > 0)) *
+          (i === 3 ? 1 - fade(leave, 0.22, 0.96) : Number(leave < 1));
       const visible = show(el, alpha);
-      if (!visible && (minimal || q < -0.38 || q > stride + 0.33)) continue;
+      if (!visible && (minimal || q < -0.38 || q > stride + 0.78)) continue;
+      // The frame stays edge-to-edge. Pan only the product within it so
+      // the header and footer retain a single shared baseline.
+      const inEdge = minimal || !i ? 1 : fade(q, -0.38, 1.05);
+      const outEdge = minimal || i === 3 ? 0 : outPoint;
+      const travel = 1 - inEdge + outEdge;
+      el.querySelector('.desk > .evidence').style.transform = travel
+        ? `scale(${1 + 0.037 * travel}) translateY(${(1 - inEdge - outEdge) * 1.25}%)`
+        : 'none';
       const floating = !minimal && t < 9.64 && i === 0;
 
       if (i === 0 || q >= -0.38)
@@ -177,11 +224,6 @@ export function gallery(projects, lang, show) {
         }
         ry = -20 * (1 - launch);
         rz = -10 * (1 - settle);
-      } else if (!minimal && !(i === 3 && leave > 0)) {
-        const coming = i ? 1 - inPoint : 0;
-        z *= 1 - 0.145 * coming + 0.095 * leave;
-        dy = h * (0.048 * coming - 0.036 * leave);
-        ry = (i % 2 ? 1 : -1) * coming * 7;
       }
       if (leave > 0 && i < 3 && !minimal) {
         handoff = i;
@@ -197,10 +239,6 @@ export function gallery(projects, lang, show) {
           ? 'none'
           : `translate3d(${dx}px,${dy}px,0) perspective(1800px) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${z})`;
       el.style.borderRadius = `${(portrait ? 21 : 25) * (1 - (minimal ? 1 : zoom))}px`;
-      if (!minimal && (leave > 0 || (i > 0 && inPoint < 1))) {
-        const dim = Math.max(leave, i > 0 ? 1 - inPoint : 0);
-        el.style.filter = dim > 0.08 ? `blur(${Math.min(4, dim * 8)}px)` : 'none';
-      } else el.style.filter = 'none';
       updateProduct(el, progress, lang, minimal);
     }
     if (show(paper, opening ? fade(transition, 0, 0.22) : 0)) {
@@ -209,8 +247,8 @@ export function gallery(projects, lang, show) {
       paper.style.inset = `${from.top * (1 - transition)}px ${(w - from.right) * (1 - transition)}px ${(h - from.bottom) * (1 - transition)}px ${from.left * (1 - transition)}px`;
       paper.style.borderRadius = `${12 * (1 - transition)}px`;
     }
-    if (handoff >= 0 && weight > 0.02 && weight < 0.98 && !minimal) {
-      inside = Math.max(inside, 1 - fade(weight, 0.58, 0.94));
+    if (handoff >= 0 && weight > 0 && weight < 1 && !minimal) {
+      inside = 1;
       link.style.visibility = 'visible';
       bridge(link, projects[handoff], projects[handoff + 1], handoff, weight);
     } else link.style.visibility = 'hidden';

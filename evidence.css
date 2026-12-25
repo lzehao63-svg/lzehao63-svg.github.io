@@ -1,5 +1,3 @@
-/* The stage stays full bleed. The cursor and masks share the photograph's
-   contain rectangle even when an address bar changes the viewport height. */
 .evidence {
   position: absolute;
   inset: 0;
@@ -8,91 +6,10 @@
 .evidence {
   background: radial-gradient(ellipse at 48% 26%, var(--ink), var(--ground) 84%);
 }
-.plate,
-.captureFrame,
 .sources,
 .stageName {
   display: grid;
   align-items: center;
-}
-.plate {
-  position: absolute;
-  inset: 0;
-  place-items: center;
-}
-.captureFrame {
-  position: relative;
-  width: min(94cqw, calc(93cqh * var(--wide)));
-  aspect-ratio: var(--wide);
-  overflow: hidden;
-  border-radius: clamp(7px, 1.1vw, 18px);
-  box-shadow:
-    0 1.2em 3.8em #0003,
-    0 0 0 1px #ffffff21;
-}
-.captureFrame picture,
-.captureFrame img {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.captureFrame .bookTools {
-  display: none;
-}
-.captureFrame .sweep {
-  position: absolute;
-  inset: 0;
-  clip-path: inset(0 calc(100% - var(--split)) 0 0);
-}
-.captureFrame .divider {
-  position: absolute;
-  top: 15.2%;
-  height: 84.8%;
-  width: 2px;
-  left: var(--split);
-  background: #2155ff;
-  transform: translateX(-50%);
-  box-shadow: 0 0 0 1px #fff7;
-}
-.divider:after {
-  content: '↔';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 1.58em;
-  height: 1.58em;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: #2155ff;
-  background: white;
-  box-shadow: 0 2px 8px #11275e3b;
-}
-.locator {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  border-radius: clamp(4px, 1vw, 20px);
-  border: 2px solid #475cff;
-  box-shadow:
-    0 0 0 3px #ebefffa6,
-    0 0 0 8px #305cff24;
-  color: #142045;
-}
-.project[data-case='1'] .locator {
-  border-color: #75f8e7;
-  box-shadow: 0 0 0 6px #76efdb26;
-}
-.locator .icon {
-  position: absolute;
-  top: 88%;
-  left: 87%;
-  width: clamp(18px, 2.5vw, 45px);
-  height: auto;
-  fill: currentColor;
-  stroke: white;
-  filter: drop-shadow(0 3px 4px #1115355c);
 }
 .sources span,
 .stageName > div {
@@ -102,10 +19,7 @@
   justify-self: end;
 }
 .sources span + span,
-.outcome,
-.plate:not(:first-child),
-.locator,
-.desk > section {
+.outcome {
   opacity: 0;
 }
 .outcome {
@@ -124,21 +38,6 @@
   font-size: var(--small);
 }
 @media (max-aspect-ratio: 19/20) {
-  .captureFrame {
-    width: min(94cqw, calc(93cqh * var(--mobile)));
-    aspect-ratio: var(--mobile);
-    border-radius: 9px;
-  }
-  .captureFrame .bookTools {
-    display: block;
-  }
-  .captureFrame .divider {
-    top: 14%;
-    height: 86%;
-  }
-  .captureFrame:has(.bookTools) {
-    grid-template-rows: 32.51% 67.49%;
-  }
   .stageName {
     min-height: 1.85em;
   }

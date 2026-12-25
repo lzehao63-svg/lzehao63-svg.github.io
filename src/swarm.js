@@ -1,5 +1,5 @@
 import { icon } from './icons.js?v=25';
-import { fade, fraction } from './sequence.js?v=25';
+import { fade, fraction } from './sequence.js?v=26';
 
 // bot.n.cn/share/mcp?id=8v9yv1. The source has three roles and six
 // searches. Zoom stops highlight actual passages in three of those searches.
@@ -9,6 +9,20 @@ const sources = [
   ['design', 0.619, 0.074, 0.512, 0.602],
   ['feedback', 0.563, 0.092, 0.602, 0.718],
 ];
+// The same task nodes fan out from the planner, compress into search
+// controls and feed the completed findings to the report agent.
+function branches(vertical) {
+  return `<svg class="routes ${vertical ? 'tall' : 'wide'}" viewBox="0 0 100 100" preserveAspectRatio="none">
+    ${map(Array(6).fill(0), (_, i) => {
+      const y = vertical ? 21.75 + 13.5 * i : 30.75 + 25.5 * Math.floor(i / 2);
+      const x = vertical ? 21 : i % 2 ? 63 : 37;
+      const d = vertical
+        ? `M6 55.5 C13 55.5 10 ${y} ${x} ${y}`
+        : `M50 56.25 C${i % 2 ? 58 : 42} 56.25 ${i % 2 ? 54 : 46} ${y} ${x} ${y}`;
+      return `<path d="${d}" pathLength="1"/>`;
+    })}
+  </svg>`;
+}
 const roles = ['ListTree', 'Search', 'FilePenLine'];
 const map = (arr, fn) => arr.map(fn).join('');
 const shot = (name, w, h) =>
@@ -82,6 +96,12 @@ export function swarmRecord(en) {
           <div class="namiPaper">
             <div class="planTitle"><b>${T('研究计划', 'Research plan')}</b><small></small></div>
             <div class="planGrid">
+              <div class="planLinks">${branches(false)}${branches(true)}
+                <div class="planHub">${icon('Waypoints')}</div>
+              </div>
+              <svg class="returns" viewBox="0 0 100 100" preserveAspectRatio="none">
+               ${map(tasks, (_, i) => `<path pathLength="1" d="M${((i + 0.5) * 100) / 6} 10 C${((i + 0.5) * 100) / 6} 31 50 24 50 42"/>`)}
+              </svg>
               ${map(
                 tasks,
                 (
@@ -118,9 +138,16 @@ export function swarmRecord(en) {
                 <div class="reportCount">${icon('BookOpen')}${T('报告摘要', 'Summary')}</div>
                 <b data-text="${title}"><span></span></b>
                 ${map(summary, (text) => `<p class="deliverText" data-text="${text}"><span></span></p>`)}
+                <div class="focusClaim">${icon('MousePointer2')}</div>
                 <div class="deliveryFile">${icon('FileText')}<div><strong>${title}.md</strong><small>38.21 KB</small></div>${icon('CircleCheck')}</div>
               </div>
-              <div class="originalDoc">${shot('report', 660, 1100)}<i></i></div>
+              <div class="originalDoc">${shot('report', 660, 1100)}<i></i>
+                 <div class="namiVerify">
+                   <b>${icon('Search')}${T('回到原始检索', 'Review source')}</b>
+                   <div class="verifyPage"><div class="verifyShot">${shot('design', 660, 734)}<span></span></div></div>
+                   <span>${icon('CircleCheck')}${T('配色与原文一致', 'Colors verified')}</span>
+                 </div>
+                </div>
             </div>
           </div>
         </div>
@@ -157,10 +184,10 @@ export function swarmPosition(progress, minimal = false) {
     fold,
     done,
     role,
-    planned: Math.min(6, Math.floor(fraction(t, 0.207, 0.343) * 6)),
+    planned: Math.min(6, Math.floor(fraction(t, 0.194, 0.32) * 6)),
     gather: fade(t, 0.688, 0.776),
-    write: fraction(t, 0.783, 0.939),
-    saved: fade(t, 0.923, 0.96),
+    write: fraction(t, 0.777, 0.901),
+    saved: fade(t, 0.899, 0.925),
   };
 }
 
@@ -184,6 +211,12 @@ function collect(el) {
     title: at('.planTitle'),
     count: at('.planTitle small'),
     query: at('.queryLine'),
+    hub: at('.planLinks'),
+    outward: all('.planLinks path'),
+    inward: all('.returns path'),
+    verify: at('.namiVerify'),
+    claim: at('.focusClaim'),
+    source: el.querySelector('.sources span'),
     tasks: all('.planItem'),
     searches: all('.namiFinding').map((node) => ({
       node,
@@ -257,6 +290,12 @@ export function updateSwarm(el, progress, minimal) {
     `translateY(${(1 - send) * 14}%) scale(${0.93 + 0.07 * send})`,
     minimal,
   );
+  write(
+    o.source,
+    t >= 0.923
+      ? T('共享任务 · 方案演示', 'Shared task · Concept')
+      : T('公开回放 · 交互还原', 'Public replay · Recreated'),
+  );
   if (t < 0.164) return;
   write(
     o.state,
@@ -284,7 +323,14 @@ export function updateSwarm(el, progress, minimal) {
   });
   reveal(o.title, 1 - fade(fold, 0, 0.52), `translateY(${-22 * fold}%)`, minimal);
   write(o.count, planned === 6 ? T('已确认 6 项检索', '6 searches confirmed') : `${planned} / 6`);
+  const branchesIn = fade(t, 0.184, 0.229);
+  reveal(o.hub, branchesIn * (1 - fade(fold, 0, 0.53)), `scale(${0.8 + 0.2 * branchesIn})`, minimal);
   o.tasks.forEach((node, i) => {
+    const trace = fade(t, 0.183 + 0.021 * i, 0.219 + 0.021 * i);
+    const through = fade(t, 0.68 + i * 0.007, 0.738 + i * 0.007);
+    for (const wire of [o.outward[i], o.outward[i + 6]]) wire.style.strokeDashoffset = 1 - trace;
+    o.inward[i].style.strokeDashoffset = 1 - through;
+    o.inward[i].style.opacity = (1 - fade(t, 0.754, 0.787)) * through;
     const enter = fade(t, 0.198 + i * 0.021, 0.232 + i * 0.021);
     const collect = fade(t, 0.697 + i * 0.007, 0.743 + i * 0.007);
     node.dataset.state = i < done ? 'done' : i === done && role === 1 ? 'active' : 'waiting';
@@ -332,8 +378,19 @@ export function updateSwarm(el, progress, minimal) {
   type(o.lines[0], fraction(stream, 0, 0.28));
   type(o.lines[1], fraction(stream, 0.22, 0.56));
   type(o.lines[2], fraction(stream, 0.54, 0.99));
-  o.page.style.setProperty('--written', fade(t, 0.785, 0.931));
-  o.page.style.setProperty('--pan', minimal ? 1 : fade(t, 0.885, 0.977));
+  o.page.style.setProperty('--written', fade(t, 0.78, 0.897));
+  o.page.style.setProperty('--pan', minimal ? 1 : fade(t, 0.862, 0.927));
   o.page.style.transform = minimal ? 'none' : `scale(${0.94 + 0.06 * saved})`;
+  const select = fade(t, 0.912, 0.95);
+  const review = fade(t, 0.94, 0.985);
+  o.doc.style.setProperty('--review', review);
+  o.doc.style.setProperty('--select', select);
+  reveal(o.verify, Number(review > 0), `translateY(${(1 - review) * 101}%)`, minimal);
+  reveal(
+    o.claim,
+    minimal ? 0 : fade(t, 0.904, 0.923) * (1 - review),
+    `translate(${22 * (1 - select)}%,${1.8 * (1 - select)}em)`,
+    minimal,
+  );
   reveal(o.file, saved, `translateY(${(1 - saved) * 40}%) scale(${0.94 + 0.06 * saved})`, minimal);
 }

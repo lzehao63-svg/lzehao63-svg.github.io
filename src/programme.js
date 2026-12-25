@@ -1,4 +1,4 @@
-import { screens } from './products.js?v=25';
+import { screens } from './products.js?v=26';
 import { icon } from './icons.js?v=18';
 import { artwork } from './studio.js?v=24';
 import { badge } from './badge.js?v=19';

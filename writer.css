@@ -1,0 +1,655 @@
+/* Bimo's editor and assistant share a single composition. Only the middle
+   sentence is replaced. The manuscript itself widens into the final proof. */
+.project[data-case='3'] .evidence {
+  display: grid;
+  place-items: center;
+}
+.writerShell {
+  --w-blue: #315dea;
+  --w-soft: #edf2ff;
+  --w-rule: #e3e8f1;
+  --w-muted: #647084;
+  --w-face: min(1.5cqw, 3.36cqh);
+  --w-shade: color-mix(in srgb, #222632, #482d1e calc(100% * var(--w-wide)));
+  position: relative;
+  width: 94cqw;
+  height: 93cqh;
+  overflow: hidden;
+  border-radius: clamp(9px, 1.15vw, 24px);
+  background: #f5f7fb;
+  box-shadow:
+    0 0.62em 2.4em #51270b1c,
+    0 0 0 1px #ac814f24;
+  font:
+    500 var(--w-face) / 1.5 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--w-shade);
+  letter-spacing: 0;
+  --w-zoom: calc(1 + 0.18 * var(--w-lens));
+  --w-scale: calc(1 + 0.052 * var(--w-read) + 0.026 * var(--w-focus));
+}
+.writerShell :is(p, i, b, small, strong) {
+  margin: 0;
+  font-style: normal;
+}
+.writerShell .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+.writerShell img {
+  display: block;
+  height: auto;
+  max-width: none;
+}
+.writerShell .wPage,
+.writerShell .wAssistant {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.writerShell .wPage {
+  width: calc(60% + var(--w-wide) * 40%);
+  left: 0;
+  overflow: hidden;
+  background: color-mix(in srgb, #fff, #fffdf9 calc(100% * var(--w-wide)));
+}
+.writerShell .wAssistant {
+  display: grid;
+  grid-template-columns: min(13.4%, 10.53cqh) minmax(0, 1fr);
+  width: 39.35%;
+  right: 0;
+  background: white;
+  transform: translateX(calc(var(--w-wide) * 104%));
+  opacity: calc(1 - var(--w-wide));
+}
+.wToolbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  height: min(5.98cqw, 15cqh);
+  border-bottom: 1px solid #eff1f6;
+  opacity: max(0, calc(1 - 4 * var(--w-wide)));
+  transform: translateY(calc(-104% * var(--w-wide)));
+}
+.wToolbar img {
+  width: 100%;
+}
+.wManuscript {
+  position: absolute;
+  top: calc(22% - 16% * var(--w-wide));
+  left: calc(8.4% + 9.6% * var(--w-wide));
+  right: calc(6% + 12% * var(--w-wide));
+  transform-origin: 0 40%;
+  transform: scale(var(--w-zoom));
+}
+.writerShell .proseHero {
+  width: 100%;
+  height: calc(27cqh * var(--w-wide));
+  margin-bottom: calc(2.9cqh * var(--w-wide));
+  border-radius: 0.6em;
+}
+.writerShell .fare {
+  transform: translateY(calc((1 - var(--w-wide)) * 25%)) rotate(calc(-19deg + var(--w-wide) * 10deg));
+}
+.writerShell .wDocTitle {
+  min-height: 1.3em;
+  width: fit-content;
+  font-size: calc(1.6em + var(--w-write) * 0.34em + var(--w-wide) * 0.14em);
+  letter-spacing: -0.028em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.writerShell .wBody {
+  position: relative;
+  margin-top: calc(5.5cqh - 3.45cqh * var(--w-wide));
+}
+.wBrief {
+  position: absolute;
+  top: 0;
+  left: 0;
+  line-height: 1.85;
+  max-width: 93%;
+  font-size: 1.1em;
+}
+.wBrief strong {
+  font-weight: 580;
+  font-size: 0.82em;
+  display: block;
+  color: var(--w-muted);
+  margin-bottom: 0.55em;
+}
+.writerShell .prose {
+  display: grid;
+  gap: calc(6.5cqh - 4.85cqh * var(--w-wide));
+  font-size: 1.08em;
+  line-height: 1.65;
+  color: inherit;
+}
+.writerShell .prose p {
+  position: relative;
+  margin: 0;
+  line-height: inherit;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 1.65em;
+}
+.writerShell .prose p:before {
+  display: none;
+}
+.writerShell .prose p:last-child {
+  transform: translateY(calc(2em * var(--w-popup)));
+}
+.writerShell .wSetup {
+  font-size: 0.94em;
+}
+.wCount {
+  transform: scale(calc(1 + 0.02 * var(--w-focus)));
+  transform-origin: center;
+}
+.writerShell .wDocTitle span:empty:before {
+  content: '文档标题';
+  color: #c2c9d6;
+}
+.writerShell:lang(en) .wDocTitle span:empty:before {
+  content: 'Title';
+}
+.writerShell .wDocTitle span:empty:after {
+  display: none;
+}
+.wBrief p {
+  text-wrap: pretty;
+}
+.writerShell .prose p:nth-child(2) > span {
+  background:
+    linear-gradient(90deg, #b6daff, #b6daff) left center / calc(100% * var(--w-pick)) 100% no-repeat,
+    linear-gradient(90deg, #f5dfb7, #f5dfb7) left center / calc(100% * var(--w-confirm)) 100% no-repeat;
+  padding-block: 0.12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.wTyping:after {
+  content: '';
+  display: inline-block;
+  vertical-align: -0.1em;
+  margin-left: 2px;
+  height: 1em;
+  width: 2px;
+  background: var(--w-blue);
+}
+.wDrag {
+  position: absolute;
+  left: calc(var(--w-pick) * 100%);
+  height: 1.3em;
+  top: 0.16em;
+  border-left: 2px solid #2254dc;
+  opacity: clamp(
+    0,
+    min(calc(12 * var(--w-pick)), calc(12 - 12 * var(--w-pick)), calc(1 - 25 * var(--w-accept))),
+    1
+  );
+}
+.wMenu {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  top: 100%;
+  left: -0.47em;
+  z-index: 2;
+  background: white;
+  border-radius: 0.45em;
+  padding: 0.34em;
+  font-size: 0.785em;
+  color: #232633;
+  border: 1px solid #dde2ed;
+  box-shadow: 0 0.35em 1em #26345e1c;
+  white-space: nowrap;
+  transform-origin: 50% 0;
+}
+.wMenu b {
+  display: flex;
+  align-items: center;
+  position: relative;
+  font-weight: 560;
+  padding: 0.27em 0.98em;
+}
+.wMenu b + b {
+  border-left: 1px solid #eceef3;
+}
+.wMenu b:nth-child(3) {
+  background: var(--w-soft);
+  border-radius: 0.32em;
+  color: var(--w-blue);
+  transform: scale(calc(1 - var(--w-menu) * 0.09));
+}
+.wPointer {
+  position: absolute;
+  left: 75%;
+  top: 60%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  color: #12172b;
+}
+.wPointer .icon {
+  width: 1.81em;
+  height: 1.81em;
+  fill: currentColor;
+  stroke: white;
+  stroke-width: 1.4;
+  filter: drop-shadow(0 2px 2px #141c4140);
+}
+.wSaved {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 0.8em;
+  background: #171e31;
+  color: white;
+  padding: 0.46em 1.12em;
+  border-radius: 2em;
+  box-shadow: 0 0.2em 0.9em #18306520;
+}
+.wSaved .icon {
+  color: #92edca;
+}
+.wRail {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 1px 0 #f0f2f6;
+  background: white;
+}
+.wRail img {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 746%;
+}
+.wRail img + img {
+  opacity: var(--w-expand);
+}
+.wPane {
+  position: relative;
+  min-width: 0;
+  padding: min(1.6cqw, 3.1cqh);
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: 10.8% minmax(0, 1fr) 11%;
+  font-size: 0.9em;
+}
+.wTabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-items: center;
+  background: #f5f7fc;
+  border-radius: 0.48em;
+  color: #647085;
+  font-size: 0.92em;
+  overflow: hidden;
+}
+.wTabs:before {
+  content: '';
+  position: absolute;
+  left: 0.18em;
+  top: 0.2em;
+  bottom: 0.2em;
+  width: calc(50% - 0.36em);
+  border-radius: 0.33em;
+  background: #fff;
+  box-shadow: 0 0.15em 0.5em #202e5712;
+  transform: translateX(calc(var(--w-input) * (100% + 0.36em)));
+}
+.wTabs span {
+  text-align: center;
+  position: relative;
+}
+.wTabs span:first-child {
+  color: color-mix(in srgb, #111627, #798298 calc(100% * var(--w-input)));
+}
+.wTabs span:last-child {
+  color: color-mix(in srgb, #798298, #111627 calc(100% * var(--w-input)));
+}
+.wSteps {
+  position: relative;
+  margin-block: 1.16em;
+  transform: scale(var(--w-scale));
+  transform-origin: center;
+}
+.wSteps > div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  visibility: hidden;
+}
+.wHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-weight: 650;
+  margin-bottom: 0.54em;
+}
+.wHeading:before {
+  content: '';
+  height: 0.93em;
+  width: 0.21em;
+  background: var(--w-blue);
+}
+.wSubject,
+.wRequest,
+.wResult,
+.wQuote > div:last-child,
+.wExample > div:last-child {
+  font-size: 1em;
+  line-height: 1.55;
+  color: #242839;
+  padding: 0.62em 0.78em;
+  background: #f6f8fc;
+  border: 1px solid #e9ecf5;
+  border-radius: 0.44em;
+}
+.wSubject {
+  min-height: 2.85em;
+  border-color: #c5d0f5;
+}
+.wCount {
+  margin: 0.9em 0;
+}
+.wCount > div:last-child {
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 0.5em;
+  gap: 0.45em;
+}
+.wCount span {
+  white-space: nowrap;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 0.91em;
+  font-weight: 500;
+}
+.wCount span:before {
+  content: '';
+  width: 0.8em;
+  height: 0.8em;
+  border: 1px solid #abb1c3;
+  border-radius: 50%;
+}
+.wPicked .wCount span:nth-child(3) {
+  font-weight: 660;
+  color: var(--w-blue);
+}
+.wPicked .wCount span:nth-child(3):before {
+  background: var(--w-blue);
+  box-shadow: inset 0 0 0 0.16em #fff;
+  border-color: var(--w-blue);
+  transform: scale(calc(1 + var(--w-tap) * 0.32));
+}
+.wExample span {
+  display: block;
+  font-size: 0.9em;
+}
+.wList {
+  display: grid;
+  gap: 0.75em;
+}
+.wList > div {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  font-size: 1.03em;
+  background: #f6f8fc;
+  border: 1px solid transparent;
+  padding: 1em 0.86em;
+  border-radius: 0.6em;
+}
+.wList i {
+  font: 0.85em var(--mono);
+  color: #657499;
+}
+.wList .icon {
+  margin-left: auto;
+  opacity: 0;
+}
+.wList > .wCurrent {
+  color: var(--w-blue);
+  background: var(--w-soft);
+  border-color: #c7d4fa;
+}
+.wList > .wDone .icon {
+  opacity: 1;
+  color: #1a966d;
+}
+.wQuote {
+  margin-bottom: 1.17em;
+}
+.wRequest {
+  min-height: 6.35em;
+  border-color: #c5d0f5;
+}
+.wResult {
+  color: #1c2343;
+  background: var(--w-soft);
+  border-color: #dce4ff;
+  min-height: 6.4em;
+  font-size: calc(1.04em + 0.09em * var(--w-read));
+  line-height: 1.75;
+}
+.wAction {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  font-size: 1em;
+  background: var(--w-blue);
+  color: white;
+  border-radius: 0.52em;
+  box-shadow: 0 0.27em 0.8em #3759df26;
+}
+.wAction b {
+  grid-area: 1/1;
+  font-size: inherit;
+  font-weight: 550;
+}
+.wAction .wPointer {
+  left: 64%;
+  top: 33%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wMenu b,
+  .wList > div,
+  .wList .icon,
+  .wCount span:before {
+    transition:
+      background 0.12s,
+      color 0.12s,
+      border-color 0.12s;
+  }
+}
+@media (min-aspect-ratio: 19/20) and (max-aspect-ratio: 1.32) {
+  .wManuscript {
+    top: calc(18% - 11% * var(--w-wide));
+  }
+  .wPane {
+    font-size: 1em;
+  }
+  .writerShell .prose {
+    font-size: 1.21em;
+  }
+}
+@media (max-aspect-ratio: 19/20) {
+  .writerShell {
+    --w-face: min(3.68cqw, 2.89cqh);
+    --w-zoom: calc(1 + 0.092 * var(--w-lens));
+    --w-scale: calc(1 + 0.048 * var(--w-read) + 0.036 * var(--w-focus));
+  }
+  .writerShell .wPage {
+    width: 100%;
+    height: calc(54% + 46% * var(--w-wide));
+  }
+  .writerShell .wAssistant {
+    width: 100%;
+    height: 45%;
+    top: auto;
+    bottom: 0;
+    grid-template-columns: 7.59cqh minmax(0, 1fr);
+    transform: translateY(calc(104% * var(--w-wide)));
+  }
+
+  .wToolbar {
+    height: 10.25cqw;
+    max-height: 6.6cqh;
+  }
+  .wToolbar img {
+    width: min(100%, 62.7cqh);
+  }
+  .wManuscript {
+    top: calc(16% - 9% * var(--w-wide));
+    left: 6%;
+    right: 5.7%;
+  }
+  .writerShell .wDocTitle {
+    font-size: calc(1.34em + var(--w-write) * 0.2em + var(--w-wide) * 0.23em);
+  }
+  .writerShell .wBody {
+    margin-top: calc(2.9cqh + var(--w-wide) * 0.59cqh);
+  }
+  .wBrief {
+    font-size: 1.04em;
+    line-height: 1.66;
+    max-width: 96%;
+  }
+  .writerShell .prose {
+    font-size: calc(0.968em + 0.153em * var(--w-wide));
+    gap: calc(3.81cqh + var(--w-wide) * 0.3cqh);
+    line-height: 1.58;
+  }
+  .writerShell .prose p {
+    min-height: 1.58em;
+  }
+  .writerShell .proseHero {
+    height: calc(23.2cqh * var(--w-wide));
+    margin-bottom: calc(5.16cqh * var(--w-wide));
+  }
+  .wMenu {
+    font-size: 0.76em;
+  }
+  .writerShell .wSetup {
+    font-size: 1em;
+  }
+  .wMenu b {
+    padding: 0.23em 0.78em;
+  }
+  .wPane {
+    font-size: 0.96em;
+    padding: 1.7cqh 3.55cqw;
+    grid-template-rows: minmax(0, 1fr) 16.5%;
+  }
+  .wTabs,
+  .wExample {
+    display: none;
+  }
+  .wSteps {
+    margin: 0 0 1.2cqh;
+  }
+  .wCount {
+    margin: 1.05em 0 0;
+  }
+  .wList {
+    gap: 0.54em;
+  }
+  .wList > div {
+    padding: 0.55em 0.76em;
+    font-size: 0.97em;
+  }
+  .wQuote {
+    margin-bottom: 0.68em;
+  }
+  .wRequest {
+    font-size: 0.95em;
+    min-height: 4.12em;
+  }
+  .wInstruction {
+    font-size: 0.93em;
+  }
+  .wHeading {
+    margin-bottom: 0.46em;
+  }
+  .wResult {
+    font-size: 1.08em;
+  }
+  .writerShell:lang(en) .prose {
+    font-size: calc(0.942em + 0.1em * var(--w-wide));
+  }
+  .writerShell:lang(en) .wPane {
+    font-size: 0.91em;
+  }
+  .wSaved {
+    bottom: 2.9%;
+  }
+}
+@media (max-aspect-ratio: 19/20) and (min-aspect-ratio: 0.65) {
+  .writerShell {
+    --w-face: 2.54cqh;
+  }
+  .wToolbar {
+    height: 5.46cqh;
+  }
+  .wToolbar img {
+    width: 53cqh;
+  }
+
+  .wManuscript {
+    top: calc(15% - 7% * var(--w-wide));
+  }
+}
+
+/* Follow the accepted suggestion back into the selected sentence. */
+.wCarry {
+  position: absolute;
+  z-index: 3;
+  left: calc(66% - 61% * var(--w-handoff));
+  top: calc(51% + 3% * var(--w-handoff) - 9% * var(--w-flight));
+  width: calc(32% + 17% * var(--w-handoff));
+  opacity: var(--w-flight);
+  transform: translateY(-50%) scale(calc(0.94 + 0.06 * var(--w-flight)));
+  background: #eff4ff;
+  border: 1px solid #c3d1ff;
+  box-shadow: 0 0.55em 1.35em #172f6415;
+  border-radius: 0.52em;
+  padding: 0.74em;
+  line-height: 1.62;
+  font-size: 1.02em;
+  color: #152d6f;
+}
+.writerShell .prose p:first-child,
+.writerShell .prose p:last-child,
+.writerShell .wDocTitle {
+  opacity: calc(1 - 0.46 * var(--w-lens) - 0.14 * var(--w-read));
+}
+.wResult {
+  opacity: calc(1 - 0.85 * var(--w-handoff));
+}
+.writerShell[data-flow='replace'] .wSteps {
+  transform-origin: center;
+}
+@media (max-aspect-ratio: 19/20) {
+  .wCarry {
+    width: 80%;
+    left: calc(16% - 10% * var(--w-handoff));
+    top: calc(75% - 46% * var(--w-handoff));
+    font-size: 0.96em;
+  }
+}
